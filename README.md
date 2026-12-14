@@ -111,6 +111,9 @@ later renders reuse the cache.
 `sceneditor --check` prints the Python version, package versions, GPU, VRAM and
 free disk, and tells you what is missing before you try to render.
 
+If the `sceneditor` command is not on your `PATH` (a half-finished install, a
+runtime that lost `/usr/local/bin`), `python -m sceneditor` runs the same app.
+
 `ffmpeg` is bundled through [`imageio-ffmpeg`](https://github.com/imageio/imageio-ffmpeg),
 so there is nothing else to install.
 
