@@ -3,7 +3,7 @@
 **Prompt-driven, scene-by-scene AI video that runs on your own laptop. Free, local, open source.**
 
 [![CI](https://github.com/l3m01/sceneditor/actions/workflows/ci.yml/badge.svg)](https://github.com/l3m01/sceneditor/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 
 ---
@@ -306,9 +306,24 @@ tests/          # end-to-end pipeline and API tests
 ```
 
 Contributions are welcome, especially new backends and tests on real GPUs.
-Open an issue before starting a large change so we can agree on the shape.
+Open an issue before starting a large change so we can agree on the shape, and
+read [CONTRIBUTING.md](CONTRIBUTING.md) first — it explains the lightweight CLA.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Model weights keep their own licences; check the
-model card before commercial use.
+`sceneditor` is free software under the **GNU AGPL-3.0-or-later** — see
+[LICENSE](LICENSE). In short: use it, self-host it, modify it, sell it, but if
+you distribute or host a modified version, publish its source under the same
+license.
+
+That keeps the project open while protecting it from closed-source repackaging.
+If the AGPL does not fit your organization (closed-source embedding, a hosted
+service that must stay private, or you need support and indemnity), a
+**commercial license** is available — see [COMMERCIAL.md](COMMERCIAL.md).
+
+Model weights keep their own licenses; check the model card before commercial
+use.
+
+If you host a modified copy for other people, AGPL section 13 requires that its
+users can get the corresponding source. Linking back to this repository is only
+enough if your version is unmodified.
