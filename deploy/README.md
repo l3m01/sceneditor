@@ -137,6 +137,7 @@ Face cache; any other models you downloaded stay put.
 |---|---|
 | `ValueError: Error parsing line ... spiece.model` | `sentencepiece`/`protobuf` are missing, so transformers 5 reads the tokenizer with a text parser. `pip install "sentencepiece>=0.2.1" "protobuf>=4.25"`, then restart the editor. |
 | `invalid header` / `unexpected end of file` loading safetensors | The weight download was truncated. Run `sceneditor --reset-models`, then render again. Check `df -h` first: a full disk truncates downloads. |
+| `No URL yet` / the tunnel never prints an address | Read `/tmp/tunnel.log`. QUIC is often blocked on Colab networks, so the notebook starts cloudflared with `--protocol http2`. A `429` there means Cloudflare is throttling quick tunnels on that shared IP: wait a minute and run the cell again. |
 | `FileNotFoundError ... 'sceneditor'` / `command not found` | The console script is not on `PATH` (a runtime restart, or an install that did not finish). Run `python -m sceneditor --check` from the repo, or `pip install -e .` again. |
 | `sceneditor --check` says no GPU | The driver is missing or the pod has no GPU attached. Recreate the pod with a GPU. |
 | CUDA out of memory | Lower resolution to 320×192, keep `cpu_offload` on, and use a card with more VRAM. |
