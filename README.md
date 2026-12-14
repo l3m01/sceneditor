@@ -33,24 +33,22 @@ billing, no telemetry.
   previous scene's final frame, rather than being cross-faded after the fact.
 - **Free and private.** Free open models run on your machine. Nothing is
   uploaded, nothing is metered.
-- **Simple but powerful.** One textarea per scene, a duration slider, one
+- **Simple but powerful.** One scene at a time, four duration chips, one
   render button. The complexity lives in the renderer, not the UI.
 - **Hackable.** One abstract backend class; adding a new local video model is a
   single file.
 
 ## Features
 
-- Browser editor with reorderable scenes, per-scene prompts, 5–10s duration
-  sliders, and live per-scene previews.
+- **Chat-simple UI.** One scene at a time: type a scene, press Enter, use ← →
+  to move between scenes. No timeline, no settings panel, no clutter.
 - Automatic last-frame chaining so each scene starts where the previous ended.
 - One-click final cut, automatically stitched and re-encoded with `ffmpeg`.
+- Five-, six-, eight- or ten-second scenes.
 - Pluggable backends:
   - `mock` — colourful placeholder clips, no GPU, used for the demo and tests.
   - `ltx` — Lightricks LTX-Video via `diffusers`, text-to-video + image-to-video.
-- Optional prompt enhancement through a **free local LLM** (Ollama), so scene
-  prompts get shot type, lighting and motion detail without leaving the machine.
-- Autosaving project file, cancellable renders, live progress, and per-scene
-  "next scene starts from this frame" thumbnails.
+- Autosaving project file, cancellable renders and live progress.
 - Tests and CI that run the whole pipeline end to end with the mock backend.
 
 ## How it works
@@ -99,8 +97,8 @@ sceneditor
 ```
 
 Your browser opens at <http://127.0.0.1:8765> with a three-scene starter film.
-The default backend is `mock`, so you can add scenes, render, watch the
-per-scene clips and the final cut immediately — no model download, no GPU.
+The default backend is `mock`, so you can edit the scenes, add new ones, render,
+watch the clips and the final cut immediately — no model download, no GPU.
 
 `ffmpeg` is bundled through [`imageio-ffmpeg`](https://github.com/imageio/imageio-ffmpeg),
 so there is nothing else to install.
@@ -114,11 +112,11 @@ enough VRAM. Install the GPU extras:
 pip install -e ".[gpu]"
 ```
 
-Then pick **LTX-Video (local GPU)** as the backend in the editor. The first
-render downloads the model from Hugging Face (several GB); later renders reuse
-the cache.
+With the extras installed the app uses LTX-Video automatically; without them it
+uses the mock backend. The first render downloads the model from Hugging Face
+(several GB); later renders reuse the cache.
 
-**Reasonable starting points** (all configurable in the Film panel):
+**Reasonable starting points** (defaults live in the project file):
 
 | Hardware            | Resolution | Frames | Steps | Notes                          |
 | ------------------- | ---------- | ------ | ----- | ------------------------------ |
@@ -159,19 +157,20 @@ Other settings that matter:
 - **Seeds** are derived from the project's base seed plus the scene index, so a
   render is reproducible and each scene still varies.
 
-## Prompt enhancement with a local LLM
+## Prompt enhancement (optional, API only)
 
-The ✨ button rewrites a scene prompt into a camera-aware description. It talks
-to [Ollama](https://ollama.com) on `http://localhost:11434`, so it is free and
-offline too:
+The shipped UI is deliberately minimal. If you want richer prompts, the API can
+rewrite a scene through a free local [Ollama](https://ollama.com) model:
 
 ```bash
 ollama pull llama3.2
+curl -X POST http://127.0.0.1:8765/api/enhance \
+  -H "Content-Type: application/json" \
+  -d '{"prompt": "hiker on a ridge at sunrise"}'
 ```
 
-Enable **Enhance prompts with a local LLM** in the Film panel to apply it to
-every scene during a render, or click ✨ on a scene to enhance just that one.
-Configure the model and URL with `SCENEDITOR_OLLAMA_MODEL` and `SCENEDITOR_OLLAMA_URL`.
+Set `SCENEDITOR_OLLAMA_MODEL` and `SCENEDITOR_OLLAMA_URL` to change the model or
+endpoint.
 
 ## Project format
 
@@ -250,7 +249,8 @@ Rendered files are served from `/media/{job_id}/…`.
       conditioning.
 - [ ] Per-scene regenerate and "lock" so re-renders only touch changed scenes.
 - [ ] Model manager in the UI (download, quantise, pick checkpoints).
-- [ ] Timeline view with drag-to-reorder and frame-accurate trim.
+- [ ] Optional power-user panel (model, resolution, seeds) for people who want
+      it, without complicating the default flow.
 - [ ] Audio: ambient beds, generated stings, and scene-level ducking.
 - [ ] Export an EDL/XML so the result can be finished in Resolve or Premiere.
 - [ ] One-command Docker image and a Windows installer.

@@ -1,15 +1,16 @@
 const state = {
   project: null,
-  backends: [],
+  index: 0,
   job: null,
   jobId: null,
   pollTimer: null,
   saveTimer: null,
-  savedTimer: null,
+  busy: false,
+  lastDuration: 6,
 };
 
-const $ = (selector, root = document) => root.querySelector(selector);
-const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+const DURATIONS = [5, 6, 8, 10];
+const $ = (selector) => document.querySelector(selector);
 
 async function api(path, options = {}) {
   const response = await fetch(path, {
@@ -29,15 +30,9 @@ async function api(path, options = {}) {
   return response.json();
 }
 
-function setPath(object, path, value) {
-  const parts = path.split(".");
-  let current = object;
-  for (const part of parts.slice(0, -1)) current = current[part];
-  current[parts[parts.length - 1]] = value;
-}
-
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
+function sceneId() {
+  const raw = crypto.randomUUID ? crypto.randomUUID() : String(Math.random());
+  return raw.replace(/-/g, "").slice(0, 8);
 }
 
 function slug(text) {
@@ -49,269 +44,199 @@ function slug(text) {
   );
 }
 
-function scheduleSave() {
-  clearTimeout(state.saveTimer);
-  state.saveTimer = setTimeout(saveProject, 600);
+function fit(element) {
+  element.style.height = "auto";
+  element.style.height = `${element.scrollHeight + 2}px`;
 }
 
-async function saveProject() {
+function saveSoon() {
+  clearTimeout(state.saveTimer);
+  state.saveTimer = setTimeout(saveNow, 500);
+}
+
+async function saveNow() {
+  clearTimeout(state.saveTimer);
   if (!state.project) return;
   try {
     await api("/api/project", {
       method: "PUT",
       body: JSON.stringify(state.project),
     });
-    const badge = $("#save-badge");
-    badge.classList.add("show");
-    clearTimeout(state.savedTimer);
-    state.savedTimer = setTimeout(() => badge.classList.remove("show"), 1200);
   } catch (error) {
-    setStage(`Could not save project: ${error.message}`, true);
+    setStatus(`Save failed: ${error.message}`, "error");
   }
 }
 
-function buildBackends() {
-  const select = $("#backend");
-  select.innerHTML = "";
-  for (const backend of state.backends) {
-    const option = document.createElement("option");
-    option.value = backend.name;
-    option.textContent = backend.available
-      ? backend.label
-      : `${backend.label} — unavailable`;
-    option.disabled = !backend.available;
-    select.appendChild(option);
-  }
-
-  const wanted = state.project.settings.backend;
-  select.value = wanted;
-  if (select.value !== wanted) {
-    const fallback = state.backends.find((backend) => backend.available);
-    if (fallback) {
-      select.value = fallback.name;
-      state.project.settings.backend = fallback.name;
-    }
-  }
-
-  select.addEventListener("change", () => {
-    state.project.settings.backend = select.value;
-    updateBackendHint();
-    scheduleSave();
-  });
-  updateBackendHint();
-}
-
-function updateBackendHint() {
-  const backend = state.backends.find(
-    (item) => item.name === state.project.settings.backend,
-  );
-  $("#backend-hint").textContent = backend ? backend.description : "";
-  const badge = $("#backend-badge");
-  badge.textContent = backend
-    ? backend.available
-      ? backend.label
-      : "Backend unavailable"
-    : "No backend";
-  badge.style.color = backend && backend.available ? "var(--accent-2)" : "var(--danger)";
-}
-
-function bindControls() {
-  $("#project-name").addEventListener("input", (event) => {
-    state.project.name = event.target.value;
-    scheduleSave();
-  });
-
-  const numberFields = [
-    ["#width", "settings.width", true],
-    ["#height", "settings.height", true],
-    ["#fps", "settings.fps", true],
-    ["#seed", "settings.base_seed", true],
-    ["#steps", "settings.steps", true],
-    ["#guidance", "settings.guidance", false],
-  ];
-  for (const [selector, path, isInteger] of numberFields) {
-    const input = $(selector);
-    input.addEventListener("input", () => {
-      const value = Number(input.value);
-      if (!Number.isFinite(value)) return;
-      setPath(state.project, path, isInteger ? Math.round(value) : value);
-      scheduleSave();
-    });
-  }
-
-  $("#negative").addEventListener("input", (event) => {
-    state.project.settings.negative_prompt = event.target.value;
-    scheduleSave();
-  });
-
-  $("#enhance").addEventListener("change", (event) => {
-    state.project.settings.enhance_prompts = event.target.checked;
-    scheduleSave();
-  });
-
-  $("#generate").addEventListener("click", generate);
-  $("#add-scene").addEventListener("click", addScene);
-  $("#cancel").addEventListener("click", cancelJob);
-}
-
-function renderProject() {
-  const settings = state.project.settings;
-  $("#project-name").value = state.project.name;
-  $("#width").value = settings.width;
-  $("#height").value = settings.height;
-  $("#fps").value = settings.fps;
-  $("#seed").value = settings.base_seed;
-  $("#steps").value = settings.steps;
-  $("#guidance").value = settings.guidance;
-  $("#negative").value = settings.negative_prompt;
-  $("#enhance").checked = Boolean(settings.enhance_prompts);
-  renderScenes();
-}
-
-function renderScenes() {
-  const container = $("#scenes");
-  container.innerHTML = "";
-  const scenes = state.project.scenes;
-  if (!scenes.length) {
-    const empty = document.createElement("div");
-    empty.className = "empty";
-    empty.textContent = "No scenes yet. Add one to start building your film.";
-    container.appendChild(empty);
-    return;
-  }
-  scenes.forEach((scene, index) => {
-    container.appendChild(buildSceneCard(scene, index));
-  });
-}
-
-function buildSceneCard(scene, index) {
-  const fragment = $("#scene-template").content.cloneNode(true);
-  const card = fragment.querySelector(".scene-card");
-  card.dataset.id = scene.id;
-  card.querySelector(".scene-index").textContent = `Scene ${index + 1}`;
-
-  const prompt = card.querySelector(".scene-prompt");
-  prompt.value = scene.prompt;
-  prompt.addEventListener("input", () => {
-    scene.prompt = prompt.value;
-    scheduleSave();
-  });
-
-  const slider = card.querySelector(".scene-duration");
-  const value = card.querySelector(".duration-value");
-  const shown = clamp(Number(scene.duration) || 5, 5, 10);
-  slider.value = String(shown);
-  value.textContent = `${shown.toFixed(1)}s`;
-  slider.addEventListener("input", () => {
-    const duration = Number(slider.value);
-    value.textContent = `${duration.toFixed(1)}s`;
-    scene.duration = duration;
-    scheduleSave();
-  });
-
-  card.querySelector("[data-remove]").addEventListener("click", () => {
-    removeScene(index);
-  });
-  card
-    .querySelector('[data-move="up"]')
-    .addEventListener("click", () => moveScene(index, -1));
-  card
-    .querySelector('[data-move="down"]')
-    .addEventListener("click", () => moveScene(index, 1));
-  card
-    .querySelector(".enhance-btn")
-    .addEventListener("click", (event) =>
-      enhanceScene(event.currentTarget, prompt, scene),
-    );
-
-  return card;
-}
-
-function addScene() {
-  state.project.scenes.push({
-    id: Math.random().toString(36).slice(2, 10),
-    prompt: "",
-    duration: 5,
-    seed: null,
-  });
-  renderScenes();
-  scheduleSave();
-  const cards = $$(".scene-card");
-  const last = cards[cards.length - 1];
-  if (last) last.querySelector(".scene-prompt").focus();
-}
-
-function moveScene(index, delta) {
-  const target = index + delta;
-  const scenes = state.project.scenes;
-  if (target < 0 || target >= scenes.length) return;
-  [scenes[index], scenes[target]] = [scenes[target], scenes[index]];
-  renderScenes();
-  scheduleSave();
-}
-
-function removeScene(index) {
-  state.project.scenes.splice(index, 1);
-  renderScenes();
-  scheduleSave();
-}
-
-async function enhanceScene(button, promptElement, scene) {
-  if (!scene.prompt.trim()) return;
-  const original = button.textContent;
-  button.disabled = true;
-  button.textContent = "Enhancing…";
-  try {
-    const result = await api("/api/enhance", {
-      method: "POST",
-      body: JSON.stringify({ prompt: scene.prompt, style: "cinematic" }),
-    });
-    scene.prompt = result.prompt;
-    promptElement.value = result.prompt;
-    scheduleSave();
-  } catch (error) {
-    alert(
-      `Prompt enhancer unavailable.\n\n${error.message}\n\n` +
-        "Install Ollama from ollama.com, run `ollama pull llama3.2`, then try again.",
-    );
-  } finally {
-    button.disabled = false;
-    button.textContent = original;
-  }
+function setStatus(text, kind = "") {
+  const status = $("#status");
+  status.textContent = text;
+  status.className = kind ? `status ${kind}` : "status";
 }
 
 function setProgress(value) {
-  $("#progress-bar").style.width = `${Math.round(clamp(value, 0, 1) * 100)}%`;
+  $("#progress-bar").style.width = `${Math.round(Math.min(1, Math.max(0, value)) * 100)}%`;
 }
 
-function setStage(text, isError = false) {
-  const stage = $("#stage");
-  stage.textContent = text;
-  stage.classList.toggle("error", Boolean(isError));
+function showProgress(visible) {
+  $("#progress").hidden = !visible;
 }
 
-async function generate() {
-  if (state.job && ["queued", "running"].includes(state.job.status)) return;
-  if (!state.project.scenes.length) {
-    $("#results-panel").hidden = false;
-    setStage("Add at least one scene first.", true);
-    return;
+function updateRenderButton() {
+  const button = $("#render");
+  button.disabled = state.busy || !state.project.scenes.length;
+  button.textContent = state.busy ? "Rendering…" : "Render film";
+}
+
+function setBusy(busy) {
+  state.busy = busy;
+  $("#cancel").hidden = !busy;
+  updateRenderButton();
+}
+
+function renderScene() {
+  const scenes = state.project.scenes;
+  const scene = scenes[state.index];
+  const empty = !scene;
+
+  const prompt = $("#prompt");
+  prompt.disabled = empty;
+  if (empty) {
+    prompt.value = "";
+  } else if (prompt.value !== scene.prompt) {
+    prompt.value = scene.prompt;
   }
-  if (state.project.scenes.some((scene) => !scene.prompt.trim())) {
-    $("#results-panel").hidden = false;
-    setStage("Every scene needs a prompt.", true);
+
+  $("#counter").textContent = empty ? "No scenes yet" : `Scene ${state.index + 1} of ${scenes.length}`;
+  $("#prev").disabled = empty || state.index === 0;
+  $("#next").disabled = empty || state.index >= scenes.length - 1;
+  $("#delete").hidden = empty;
+
+  renderDurations(empty ? null : scene.duration);
+  renderClip();
+  fit(prompt);
+  updateRenderButton();
+}
+
+function renderDurations(active) {
+  const wrap = $("#durations");
+  wrap.innerHTML = "";
+  for (const seconds of DURATIONS) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "chip" + (active !== null && Math.abs(active - seconds) < 0.01 ? " active" : "");
+    chip.textContent = `${seconds}s`;
+    chip.disabled = active === null;
+    chip.addEventListener("click", () => {
+      const scene = state.project.scenes[state.index];
+      if (!scene) return;
+      scene.duration = seconds;
+      state.lastDuration = seconds;
+      renderDurations(seconds);
+      saveSoon();
+    });
+    wrap.appendChild(chip);
+  }
+}
+
+function renderClip() {
+  const result = state.job && state.job.scenes
+    ? state.job.scenes.find((scene) => scene.index === state.index)
+    : null;
+  const video = $("#clip");
+  const clip = result && result.clip;
+
+  if (clip) {
+    if (video.dataset.src !== clip) {
+      video.src = clip;
+      video.dataset.src = clip;
+    }
+    video.hidden = false;
+    $("#clip-note").textContent = `Rendered · scene ${state.index + 1}`;
+  } else {
+    video.hidden = true;
+    video.removeAttribute("src");
+    video.dataset.src = "";
+    $("#clip-note").textContent = "";
+  }
+}
+
+function invalidateResults() {
+  if (state.job && !["queued", "running"].includes(state.job.status)) {
+    state.job = null;
+    renderClip();
+  }
+}
+
+function addScene() {
+  const draft = $("#draft");
+  const prompt = draft.value.trim();
+  if (!prompt) {
+    draft.focus();
     return;
   }
 
-  await saveProject();
-  $("#results-panel").hidden = false;
-  $("#final-video").hidden = true;
-  $("#final-video").removeAttribute("src");
-  $("#download").hidden = true;
-  $("#scene-results").innerHTML = "";
-  $("#generate").disabled = true;
+  state.project.scenes.push({
+    id: sceneId(),
+    prompt,
+    duration: state.lastDuration,
+    seed: null,
+  });
+  state.index = state.project.scenes.length - 1;
+  draft.value = "";
+  fit(draft);
+  invalidateResults();
+  renderScene();
+  saveSoon();
+  setStatus("");
+  draft.focus();
+}
+
+function deleteScene() {
+  const scene = state.project.scenes[state.index];
+  if (!scene) return;
+  if (scene.prompt.trim() && !window.confirm("Delete this scene?")) return;
+  state.project.scenes.splice(state.index, 1);
+  state.index = Math.min(state.index, state.project.scenes.length - 1);
+  if (state.index < 0) state.index = 0;
+  invalidateResults();
+  renderScene();
+  saveSoon();
+}
+
+function move(delta) {
+  const target = state.index + delta;
+  if (target < 0 || target >= state.project.scenes.length) return;
+  state.index = target;
+  renderScene();
+}
+
+async function renderFilm() {
+  if (state.busy) return;
+  const scenes = state.project.scenes;
+  if (!scenes.length) {
+    setStatus("Add a scene first.", "error");
+    $("#draft").focus();
+    return;
+  }
+
+  const emptyIndex = scenes.findIndex((scene) => !scene.prompt.trim());
+  if (emptyIndex !== -1) {
+    state.index = emptyIndex;
+    renderScene();
+    setStatus("Every scene needs a prompt.", "error");
+    $("#prompt").focus();
+    return;
+  }
+
+  await saveNow();
+  closeFilm();
+  state.job = null;
+  state.jobId = null;
+  renderClip();
+  showProgress(true);
   setProgress(0);
-  setStage("Starting…");
+  setBusy(true);
+  setStatus("Starting…");
 
   try {
     const response = await api("/api/generate", {
@@ -322,8 +247,9 @@ async function generate() {
     state.job = response.job;
     pollJob();
   } catch (error) {
-    setStage(`Could not start render: ${error.message}`, true);
-    $("#generate").disabled = false;
+    setBusy(false);
+    showProgress(false);
+    setStatus(error.message, "error");
   }
 }
 
@@ -335,93 +261,113 @@ async function pollJob() {
     renderJob(job);
     if (["queued", "running"].includes(job.status)) {
       state.pollTimer = setTimeout(pollJob, 900);
-    } else {
-      $("#generate").disabled = false;
     }
   } catch (error) {
-    setStage(`Lost connection to the render job: ${error.message}`, true);
-    $("#generate").disabled = false;
+    setBusy(false);
+    showProgress(false);
+    setStatus(error.message, "error");
   }
 }
 
 function renderJob(job) {
   setProgress(job.progress || 0);
+
   if (job.status === "done") {
-    setStage("Render complete.");
+    setStatus("Ready", "ready");
+    setBusy(false);
+    showProgress(false);
+    openFilm(job);
   } else if (job.status === "error") {
-    setStage(job.error || "Render failed.", true);
+    setStatus(job.error || "Render failed.", "error");
+    setBusy(false);
+    showProgress(false);
   } else if (job.status === "cancelled") {
-    setStage("Render cancelled.");
+    setStatus("Cancelled");
+    setBusy(false);
+    showProgress(false);
   } else {
-    setStage(job.stage || job.status);
+    setStatus(job.stage || "Rendering…");
   }
 
-  const list = $("#scene-results");
-  for (const scene of job.scenes || []) {
-    let entry = list.querySelector(`[data-scene="${scene.index}"]`);
-    if (!entry) {
-      entry = document.createElement("div");
-      entry.className = "scene-result";
-      entry.dataset.scene = String(scene.index);
-      list.appendChild(entry);
-    }
-    const signature = `${scene.status}|${scene.clip}|${scene.last_frame}`;
-    if (entry.dataset.signature === signature) continue;
-    entry.dataset.signature = signature;
-    entry.innerHTML = "";
-
-    const head = document.createElement("div");
-    head.className = "scene-result-head";
-    head.textContent = `Scene ${scene.index + 1} · ${scene.status}`;
-
-    const prompt = document.createElement("p");
-    prompt.className = "scene-result-prompt";
-    prompt.textContent = scene.prompt;
-    entry.append(head, prompt);
-
-    if (scene.clip) {
-      const video = document.createElement("video");
-      video.controls = true;
-      video.preload = "metadata";
-      video.src = scene.clip;
-      entry.appendChild(video);
-    }
-
-    if (scene.last_frame) {
-      const figure = document.createElement("figure");
-      figure.className = "last-frame";
-      const image = document.createElement("img");
-      image.src = scene.last_frame;
-      image.alt = `Last frame of scene ${scene.index + 1}`;
-      const caption = document.createElement("figcaption");
-      caption.textContent = "Next scene continues from this frame";
-      figure.append(image, caption);
-      entry.appendChild(figure);
-    }
-  }
-
-  if (job.video) {
-    const video = $("#final-video");
-    video.hidden = false;
-    if (video.dataset.src !== job.video) {
-      video.src = job.video;
-      video.dataset.src = job.video;
-    }
-    const link = $("#download");
-    link.hidden = false;
-    link.href = job.video;
-    link.download = `${slug(state.project.name)}.mp4`;
-  }
+  renderClip();
 }
 
-async function cancelJob() {
+async function cancelRender() {
   if (!state.jobId) return;
   try {
     await api(`/api/jobs/${state.jobId}/cancel`, { method: "POST" });
-    setStage("Cancelling…");
+    setStatus("Cancelling…");
   } catch (error) {
-    setStage(`Could not cancel: ${error.message}`, true);
+    setStatus(error.message, "error");
   }
+}
+
+function openFilm(job) {
+  if (!job.video) return;
+  const video = $("#final");
+  video.src = job.video;
+  video.dataset.src = job.video;
+  const link = $("#download");
+  link.href = job.video;
+  link.download = `${slug(state.project.name)}.mp4`;
+  $("#film").hidden = false;
+}
+
+function closeFilm() {
+  const film = $("#film");
+  if (film.hidden) return;
+  $("#final").pause();
+  film.hidden = true;
+}
+
+function bind() {
+  $("#prompt").addEventListener("input", (event) => {
+    const scene = state.project.scenes[state.index];
+    if (!scene) return;
+    scene.prompt = event.target.value;
+    fit(event.target);
+    saveSoon();
+    if ($("#status").classList.contains("error")) setStatus("");
+  });
+
+  $("#draft").addEventListener("input", (event) => fit(event.target));
+  $("#draft").addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      addScene();
+    }
+  });
+
+  $("#add").addEventListener("click", addScene);
+  $("#delete").addEventListener("click", deleteScene);
+  $("#prev").addEventListener("click", () => move(-1));
+  $("#next").addEventListener("click", () => move(1));
+  $("#render").addEventListener("click", renderFilm);
+  $("#cancel").addEventListener("click", cancelRender);
+  $("#close-film").addEventListener("click", closeFilm);
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      closeFilm();
+      return;
+    }
+
+    const tag = (event.target.tagName || "").toLowerCase();
+    const typing =
+      tag === "textarea" ||
+      tag === "input" ||
+      tag === "select" ||
+      event.target.isContentEditable;
+    if (typing) return;
+
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      move(-1);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      move(1);
+    }
+  });
 }
 
 async function init() {
@@ -430,11 +376,20 @@ async function init() {
       api("/api/project"),
       api("/api/backends"),
     ]);
+
     state.project = project;
-    state.backends = backendsResponse.backends;
-    buildBackends();
-    bindControls();
-    renderProject();
+    if (!Array.isArray(state.project.scenes)) state.project.scenes = [];
+
+    const available = backendsResponse.backends.filter((backend) => backend.available);
+    const preferred = available.find((backend) => backend.name === "ltx") || available[0];
+    if (preferred && state.project.settings.backend !== preferred.name) {
+      state.project.settings.backend = preferred.name;
+      saveSoon();
+    }
+
+    bind();
+    renderScene();
+    $("#draft").focus();
   } catch (error) {
     document.body.innerHTML = "";
     const fatal = document.createElement("pre");
