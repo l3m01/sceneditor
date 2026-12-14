@@ -43,8 +43,12 @@ gpu = [
   "transformers>=4.44",
   "accelerate>=0.33",
   "safetensors>=0.4",
-  "sentencepiece>=0.2.1",
-  "protobuf>=4.25",
+  # sentencepiece 0.2.3 wheels ship protobuf generated code (protoc 7.36) that
+  # refuses to import under any other protobuf major. Pair them: with a
+  # mismatched runtime the import fails, transformers silently falls back to
+  # a text reader, and rendering dies on spiece.model.
+  "sentencepiece>=0.2.3",
+  "protobuf>=7.36,<8",
 ]
 dev = [
   "pytest>=8.0",

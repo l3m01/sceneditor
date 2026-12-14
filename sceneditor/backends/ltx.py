@@ -25,7 +25,9 @@ _DAMAGED_HINTS = (
 )
 
 # transformers >= 5 reads a binary .model file with a text BPE reader when the
-# sentencepiece backend is missing, which fails on the very first byte.
+# sentencepiece extraction fails for any reason (missing backend, or a
+# protobuf runtime that rejects sentencepiece's generated code), which fails
+# on the very first byte.
 _TOKENIZER_HINTS = (
     "error parsing line",
     "tiktoken",
@@ -46,11 +48,13 @@ def _tokenizer_backend_broken(error: Exception) -> bool:
 
 def _tokenizer_message(error: Exception) -> str:
     return (
-        "The T5 tokenizer could not be read: the sentencepiece backend is "
-        f"missing or broken ({error}). transformers then falls back to a text "
-        "reader, which cannot parse the binary spiece.model. Install it and "
-        'restart the editor: pip install "sentencepiece>=0.2.1" "protobuf>=4.25" '
-        '(or reinstall the extras: pip install -e ".[gpu]").'
+        "The T5 tokenizer could not be read: the sentencepiece/protobuf pair "
+        f"is missing or mismatched ({error}). transformers hides the real "
+        "failure and falls back to a text reader, which cannot parse the "
+        "binary spiece.model. Reinstall the matched pair (a plain install "
+        "will not upgrade an already-satisfied protobuf) and restart the "
+        'editor: pip install -U "sentencepiece>=0.2.3" "protobuf>=7.36,<8" '
+        '(or pip install -U -e ".[gpu]").'
     )
 
 

@@ -63,8 +63,13 @@ tells you what is missing.
 
 Open `deploy/sceneditor_colab.ipynb` in
 [Google Colab](https://colab.research.google.com/), choose **Runtime → Change
-runtime type → T4 GPU**, and run the cells. It installs the app, starts it, and
-prints a temporary `*.trycloudflare.com` URL you can open in your browser.
+runtime type → T4 GPU**, and run the cells. It installs the app, starts it on
+loopback, and prints a `*.prod.r.colab.dev` URL from Colab's own proxy cell.
+Open that URL in the browser where you are signed in to the same Google
+account; nobody else can reach it, and no tunnel is involved.
+
+Cloudflare quick tunnels are only a fallback: on shared Colab IPs they are
+rate limited and usually answer `429 [10000] Tunnelstore request failed`.
 
 Kaggle works the same way with a T4/P100 accelerator; paste the notebook cells
 into a Kaggle notebook.
@@ -105,17 +110,21 @@ volume.
 
 This one is not a download problem. `spiece.model` is a binary SentencePiece
 model; transformers 5 only knows how to read it when `sentencepiece` and
-`protobuf` are importable. Without them it falls back to a text reader and dies
-on the first byte (`b'\x0e'`), which happens to be byte 1 of a perfectly good
-file.
+`protobuf` are importable **at matched versions**. sentencepiece 0.2.3 ships
+protobuf generated code (protoc 7.36) that refuses to import under any other
+protobuf major, and transformers hides that failure: it falls back to a text
+reader, which dies on the first byte (`b'\x0e'`) of a perfectly good file.
 
 ```bash
-pip install "sentencepiece>=0.2.1" "protobuf>=4.25"
-sceneditor --check      # "missing" should no longer list either package
+pip install -U "sentencepiece>=0.2.3" "protobuf>=7.36,<8"
+sceneditor --check      # also probes the generated-code import
 ```
 
-Restart the editor afterwards: the tokenizer is built while the server starts.
-`pip install -e ".[gpu]"` pulls both in, so a fresh checkout does not hit this.
+The `-U` matters: on an environment that already has protobuf 6.x, a plain
+`pip install "protobuf>=4.25"` is satisfied and changes nothing. Restart the
+editor afterwards: the tokenizer is built while the server starts.
+`pip install -e ".[gpu]"` pins the matched pair, so a fresh checkout does
+not hit this.
 
 ## A broken download
 
@@ -135,7 +144,7 @@ Face cache; any other models you downloaded stay put.
 
 | Symptom | Fix |
 |---|---|
-| `ValueError: Error parsing line ... spiece.model` | `sentencepiece`/`protobuf` are missing, so transformers 5 reads the tokenizer with a text parser. `pip install "sentencepiece>=0.2.1" "protobuf>=4.25"`, then restart the editor. |
+| `ValueError: Error parsing line ... spiece.model` | `sentencepiece`/`protobuf` are missing **or version-mismatched** (sentencepiece 0.2.3's generated code needs protobuf 7.x), so transformers 5 falls back to a text parser. Run `pip install -U "sentencepiece>=0.2.3" "protobuf>=7.36,<8"` (note the `-U`), verify with `sceneditor --check`, then restart the editor. |
 | `invalid header` / `unexpected end of file` loading safetensors | The weight download was truncated. Run `sceneditor --reset-models`, then render again. Check `df -h` first: a full disk truncates downloads. |
 | `No URL yet` / the tunnel never prints an address | Read `/tmp/tunnel.log`. QUIC is often blocked on Colab networks, so the notebook starts cloudflared with `--protocol http2`. A `429` there means Cloudflare is throttling quick tunnels on that shared IP: wait a minute and run the cell again. |
 | `FileNotFoundError ... 'sceneditor'` / `command not found` | The console script is not on `PATH` (a runtime restart, or an install that did not finish). Run `python -m sceneditor --check` from the repo, or `pip install -e .` again. |

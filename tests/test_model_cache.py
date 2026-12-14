@@ -61,3 +61,18 @@ def test_damage_detection_matches_cache_errors():
 
     assert not _cache_is_damaged(RuntimeError("CUDA out of memory"))
     assert _tokenizer_backend_broken(ImportError("sentencepiece is not installed"))
+
+
+def test_tokenizer_message_points_at_matched_pair():
+    from sceneditor.backends.ltx import _tokenizer_message
+    from sceneditor.diagnostics import _sentencepiece_pb2_ok
+
+    # The fix is a matched sentencepiece/protobuf pair installed with -U:
+    # a satisfied-but-mismatched protobuf 6.x is left alone otherwise.
+    message = _tokenizer_message(ValueError("Error parsing line"))
+    assert '"protobuf>=7.36,<8"' in message
+    assert "sentencepiece>=0.2.3" in message
+    assert "-U" in message
+
+    # Whatever is (or is not) installed here, the probe must answer cleanly.
+    assert isinstance(_sentencepiece_pb2_ok(), bool)
