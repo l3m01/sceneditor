@@ -2,7 +2,7 @@
 
 **Prompt-driven, scene-by-scene AI video that runs on your own laptop. Free, local, open source.**
 
-[![CI](https://github.com/your-username/sceneditor/actions/workflows/ci.yml/badge.svg)](https://github.com/your-username/sceneditor/actions/workflows/ci.yml)
+[![CI](https://github.com/l3m01/sceneditor/actions/workflows/ci.yml/badge.svg)](https://github.com/l3m01/sceneditor/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 
@@ -82,7 +82,7 @@ together.
 Requires Python 3.10+ and `git`.
 
 ```bash
-git clone https://github.com/your-username/sceneditor.git
+git clone https://github.com/l3m01/sceneditor.git
 cd sceneditor
 
 python -m venv .venv
