@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="web/logo.svg" alt="Scene Editor" width="92" height="92" />
+</p>
+
 # Scene Editor
 
 **Prompt-driven, scene-by-scene AI video that runs on your own laptop. Free, local, open source.**
@@ -40,8 +44,10 @@ billing, no telemetry.
 
 ## Features
 
-- **Chat-simple UI.** One scene at a time: type a scene, press Enter, use ← →
-  to move between scenes. No timeline, no settings panel, no clutter.
+- **Chat-simple UI.** One scene box in the middle, two arrows either side, a chat
+  box at the bottom. Type a scene, press Enter, use ← → to move between scenes.
+  No timeline, no settings panel, no clutter. The finished clip appears next to
+  the prompt as it renders.
 - Automatic last-frame chaining so each scene starts where the previous ended.
 - One-click final cut, automatically stitched and re-encoded with `ffmpeg`.
 - Five-, six-, eight- or ten-second scenes.

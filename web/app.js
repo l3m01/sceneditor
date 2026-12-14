@@ -63,7 +63,7 @@ async function saveNow() {
       body: JSON.stringify(state.project),
     });
   } catch (error) {
-    setStatus(`Save failed: ${error.message}`, "error");
+    setStatus(`Could not save: ${error.message}`, "error");
   }
 }
 
@@ -74,7 +74,8 @@ function setStatus(text, kind = "") {
 }
 
 function setProgress(value) {
-  $("#progress-bar").style.width = `${Math.round(Math.min(1, Math.max(0, value)) * 100)}%`;
+  const clamped = Math.min(1, Math.max(0, value));
+  $("#progress-bar").style.width = `${Math.round(clamped * 100)}%`;
 }
 
 function showProgress(visible) {
@@ -90,6 +91,7 @@ function updateRenderButton() {
 function setBusy(busy) {
   state.busy = busy;
   $("#cancel").hidden = !busy;
+  $("#render").disabled = busy;
   updateRenderButton();
 }
 
@@ -102,14 +104,18 @@ function renderScene() {
   prompt.disabled = empty;
   if (empty) {
     prompt.value = "";
-  } else if (prompt.value !== scene.prompt) {
-    prompt.value = scene.prompt;
+    prompt.placeholder = "Add your first scene below…";
+  } else {
+    prompt.placeholder = "Describe this scene…";
+    if (prompt.value !== scene.prompt) prompt.value = scene.prompt;
   }
 
-  $("#counter").textContent = empty ? "No scenes yet" : `Scene ${state.index + 1} of ${scenes.length}`;
+  $("#counter").textContent = empty
+    ? "No scenes yet"
+    : `Scene ${state.index + 1} of ${scenes.length}`;
   $("#prev").disabled = empty || state.index === 0;
   $("#next").disabled = empty || state.index >= scenes.length - 1;
-  $("#delete").hidden = empty;
+  $("#delete").disabled = empty;
 
   renderDurations(empty ? null : scene.duration);
   renderClip();
@@ -123,9 +129,11 @@ function renderDurations(active) {
   for (const seconds of DURATIONS) {
     const chip = document.createElement("button");
     chip.type = "button";
-    chip.className = "chip" + (active !== null && Math.abs(active - seconds) < 0.01 ? " active" : "");
+    chip.className =
+      "chip" + (active !== null && Math.abs(active - seconds) < 0.01 ? " active" : "");
     chip.textContent = `${seconds}s`;
     chip.disabled = active === null;
+    chip.setAttribute("aria-pressed", chip.classList.contains("active") ? "true" : "false");
     chip.addEventListener("click", () => {
       const scene = state.project.scenes[state.index];
       if (!scene) return;
@@ -139,9 +147,10 @@ function renderDurations(active) {
 }
 
 function renderClip() {
-  const result = state.job && state.job.scenes
-    ? state.job.scenes.find((scene) => scene.index === state.index)
-    : null;
+  const result =
+    state.job && state.job.scenes
+      ? state.job.scenes.find((scene) => scene.index === state.index)
+      : null;
   const video = $("#clip");
   const clip = result && result.clip;
 
@@ -150,13 +159,12 @@ function renderClip() {
       video.src = clip;
       video.dataset.src = clip;
     }
-    video.hidden = false;
-    $("#clip-note").textContent = `Rendered · scene ${state.index + 1}`;
+    $("#clip-wrap").hidden = false;
   } else {
-    video.hidden = true;
+    video.pause();
     video.removeAttribute("src");
     video.dataset.src = "";
-    $("#clip-note").textContent = "";
+    $("#clip-wrap").hidden = true;
   }
 }
 
@@ -195,6 +203,7 @@ function deleteScene() {
   const scene = state.project.scenes[state.index];
   if (!scene) return;
   if (scene.prompt.trim() && !window.confirm("Delete this scene?")) return;
+
   state.project.scenes.splice(state.index, 1);
   state.index = Math.min(state.index, state.project.scenes.length - 1);
   if (state.index < 0) state.index = 0;
@@ -306,11 +315,11 @@ function openFilm(job) {
   if (!job.video) return;
   const video = $("#final");
   video.src = job.video;
-  video.dataset.src = job.video;
   const link = $("#download");
   link.href = job.video;
   link.download = `${slug(state.project.name)}.mp4`;
   $("#film").hidden = false;
+  $(".film-inner .ghost").focus();
 }
 
 function closeFilm() {
@@ -338,7 +347,11 @@ function bind() {
     }
   });
 
-  $("#add").addEventListener("click", addScene);
+  $("#composer-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    addScene();
+  });
+
   $("#delete").addEventListener("click", deleteScene);
   $("#prev").addEventListener("click", () => move(-1));
   $("#next").addEventListener("click", () => move(1));
@@ -358,7 +371,8 @@ function bind() {
       tag === "input" ||
       tag === "select" ||
       event.target.isContentEditable;
-    if (typing) return;
+    const emptyComposer = event.target === $("#draft") && !event.target.value;
+    if (typing && !emptyComposer) return;
 
     if (event.key === "ArrowLeft") {
       event.preventDefault();
@@ -389,6 +403,7 @@ async function init() {
 
     bind();
     renderScene();
+    fit($("#draft"));
     $("#draft").focus();
   } catch (error) {
     document.body.innerHTML = "";

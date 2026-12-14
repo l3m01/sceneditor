@@ -4,21 +4,21 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Scene Editor</title>
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%238b7bff'/%3E%3Cpath d='M11 9v14l11-7z' fill='%230b0d12'/%3E%3C/svg%3E"
-    />
+    <link rel="icon" type="image/svg+xml" href="/static/logo.svg" />
     <link rel="stylesheet" href="/static/styles.css" />
   </head>
   <body>
     <header class="topbar">
       <div class="brand">
-        <span class="logo" aria-hidden="true">▮▮▶</span>
-        <h1>Scene Editor</h1>
+        <img class="logo" src="/static/logo.svg" alt="" width="34" height="34" />
+        <div class="brand-text">
+          <h1>Scene Editor</h1>
+          <p>one scene at a time, stitched into one film</p>
+        </div>
       </div>
       <div class="topbar-right">
-        <span id="status" class="status"></span>
-        <button id="cancel" class="link" hidden>Cancel</button>
+        <span id="status" class="status" role="status" aria-live="polite"></span>
+        <button id="cancel" class="ghost" hidden>Cancel</button>
         <button id="render" class="primary">Render film</button>
       </div>
     </header>
@@ -26,43 +26,63 @@
     <div id="progress" class="progress" hidden><div id="progress-bar"></div></div>
 
     <main class="stage">
-      <button id="prev" class="nav" aria-label="Previous scene">←</button>
+      <button id="prev" class="nav" aria-label="Previous scene" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 8 12l6.5 7" /></svg>
+      </button>
 
-      <section class="scene">
-        <div class="scene-meta">
-          <span id="counter">Scene 1 of 1</span>
-          <button id="delete" class="link danger">Delete</button>
+      <section class="card" id="card">
+        <div class="card-head">
+          <span id="counter" class="counter">Scene 1 of 1</span>
+          <div class="card-tools">
+            <div id="durations" class="durations" role="group" aria-label="Scene duration"></div>
+            <button id="delete" class="icon" aria-label="Delete scene" title="Delete scene">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </div>
         </div>
-        <textarea
-          id="prompt"
-          class="bubble"
-          rows="3"
-          placeholder="Describe this scene…"
-          aria-label="Scene prompt"
-        ></textarea>
-        <div class="scene-tools">
-          <div id="durations" class="durations" role="group" aria-label="Scene duration"></div>
-          <span id="clip-note" class="note"></span>
+
+        <div class="card-body">
+          <textarea
+            id="prompt"
+            class="scene-text"
+            rows="3"
+            spellcheck="true"
+            placeholder="Describe this scene…"
+            aria-label="Scene prompt"
+          ></textarea>
+
+          <div class="clip-wrap" id="clip-wrap" hidden>
+            <div class="clip-head">
+              <span>Clip</span>
+              <span class="clip-note">from the last frame</span>
+            </div>
+            <video id="clip" class="clip" controls playsinline preload="metadata"></video>
+          </div>
         </div>
-        <video id="clip" class="clip" controls hidden></video>
       </section>
 
-      <button id="next" class="nav" aria-label="Next scene">→</button>
+      <button id="next" class="nav" aria-label="Next scene">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5 16 12l-6.5 7" /></svg>
+      </button>
     </main>
 
     <footer class="composer">
-      <div class="composer-inner">
+      <form id="composer-form" class="composer-inner" autocomplete="off">
         <textarea
           id="draft"
           rows="1"
-          placeholder="Describe a new scene…"
+          placeholder="Describe the next scene…"
           aria-label="New scene prompt"
         ></textarea>
-        <button id="add" class="primary">Add</button>
-      </div>
+        <button id="add" class="send" type="submit" aria-label="Add scene" title="Add scene">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
+        </button>
+      </form>
       <p class="composer-hint">
-        Enter adds a scene · ← → move between scenes · each scene starts from the
-        previous frame · <a class="source" href="https://github.com/l3m01/sceneditor" rel="noreferrer">AGPL-3.0 source</a>
+        Enter adds a scene · ← → move between scenes · each scene starts where the
+        last one ended · <a class="source" href="https://github.com/l3m01/sceneditor" rel="noreferrer">AGPL-3.0 source</a>
       </p>
     </footer>
 
@@ -72,7 +92,7 @@
           <h2>Your film is ready</h2>
           <button id="close-film" class="ghost">Close</button>
         </div>
-        <video id="final" controls></video>
+        <video id="final" controls playsinline></video>
         <a id="download" class="download" download>Download .mp4</a>
       </div>
     </section>
