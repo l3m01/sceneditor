@@ -74,6 +74,9 @@ class LTXBackend(VideoBackend):
             # T4 / older cards do not do bfloat16 natively; fp16 is much faster.
             major = torch.cuda.get_device_capability(0)[0]
             dtype = torch.bfloat16 if major >= 8 else torch.float16
+        elif getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
+            # float32 would need ~27 GB of unified memory for both models.
+            dtype = torch.float16
         else:
             dtype = torch.float32
         pipe = pipeline_cls.from_pretrained(LTX_MODEL, torch_dtype=dtype)
