@@ -31,18 +31,6 @@
       </button>
 
       <section class="card" id="card">
-        <div class="card-head">
-          <span id="counter" class="counter">Scene 1 of 1</span>
-          <div class="card-tools">
-            <div id="durations" class="durations" role="group" aria-label="Scene duration"></div>
-            <button id="delete" class="icon" aria-label="Delete scene" title="Delete scene">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M6 6l12 12M18 6L6 18" />
-              </svg>
-            </button>
-          </div>
-        </div>
-
         <div class="card-body">
           <textarea
             id="prompt"
@@ -76,9 +64,31 @@
           placeholder="Describe the next scene…"
           aria-label="New scene prompt"
         ></textarea>
+        <button
+          id="seconds"
+          class="time"
+          type="button"
+          aria-haspopup="true"
+          aria-expanded="false"
+          aria-controls="seconds-menu"
+          aria-label="Scene duration"
+          title="Scene duration"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="8.5" />
+            <path d="M12 7.5V12l3 1.8" />
+          </svg>
+          <span id="seconds-label">6s</span>
+        </button>
+        <button id="delete" class="trash" type="button" aria-label="Delete scene" title="Delete scene">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 7h14M10 7V5.5A1.5 1.5 0 0 1 11.5 4h1A1.5 1.5 0 0 1 14 5.5V7M7 7l1 12h8l1-12" />
+          </svg>
+        </button>
         <button id="add" class="send" type="submit" aria-label="Add scene" title="Add scene">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
         </button>
+        <div id="seconds-menu" class="time-menu" role="menu" aria-label="Scene duration" hidden></div>
       </form>
       <p class="composer-hint">
         Enter adds a scene · ← → move between scenes · each scene starts where the

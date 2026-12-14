@@ -37,8 +37,9 @@ billing, no telemetry.
   previous scene's final frame, rather than being cross-faded after the fact.
 - **Free and private.** Free open models run on your machine. Nothing is
   uploaded, nothing is metered.
-- **Simple but powerful.** One scene at a time, four duration chips, one
-  render button. The complexity lives in the renderer, not the UI.
+- **Simple but powerful.** One scene at a time, a clock in the chat box for
+  3–10 second scenes, one render button. The complexity lives in the renderer,
+  not the UI.
 - **Hackable.** One abstract backend class; adding a new local video model is a
   single file.
 
@@ -53,7 +54,7 @@ billing, no telemetry.
 - Pluggable: one abstract backend class, so another local model is a single file.
 - Automatic last-frame chaining so each scene starts where the previous ended.
 - One-click final cut, automatically stitched and re-encoded with `ffmpeg`.
-- Five-, six-, eight- or ten-second scenes.
+- Three- to ten-second scenes, chosen with the clock button in the chat box.
 - Autosaving project file, cancellable renders and live progress.
 - Tests and CI that exercise the whole pipeline end to end with a stub backend
   that lives in `tests/` and is never selectable in the app.

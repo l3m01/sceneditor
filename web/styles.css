@@ -274,7 +274,7 @@ a:focus-visible {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  min-height: 200px;
+  min-height: 210px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--card);
@@ -285,106 +285,6 @@ a:focus-visible {
 .card:focus-within {
   border-color: #cabfab;
   box-shadow: 0 1px 2px rgba(20, 18, 13, 0.04), 0 8px 24px -18px rgba(20, 18, 13, 0.5);
-}
-
-.card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px 10px 16px;
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.counter {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--mono);
-  font-size: 0.6rem;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.counter::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-.card-tools {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.durations {
-  display: flex;
-  gap: 2px;
-}
-
-.chip {
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--faint);
-  padding: 3px 8px;
-  font-family: var(--mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.02em;
-  transition: color 0.12s ease, background 0.12s ease, border-color 0.12s ease;
-}
-
-.chip:hover:not(:disabled) {
-  color: var(--ink);
-  border-color: var(--line);
-}
-
-.chip.active {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
-}
-
-.chip:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.icon {
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 8px;
-  border: none;
-  background: transparent;
-  color: var(--faint);
-}
-
-.icon svg {
-  width: 13px;
-  height: 13px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-}
-
-.icon:hover:not(:disabled) {
-  color: var(--danger);
-  background: var(--accent-soft);
-}
-
-.icon:disabled {
-  opacity: 0.3;
-  cursor: default;
 }
 
 .card-body {
@@ -477,6 +377,7 @@ a:focus-visible {
 }
 
 .composer-inner {
+  position: relative;
   display: flex;
   align-items: flex-end;
   gap: 8px;
@@ -497,6 +398,7 @@ a:focus-visible {
 
 #draft {
   flex: 1;
+  min-width: 0;
   resize: none;
   min-height: 34px;
   max-height: 140px;
@@ -512,6 +414,130 @@ a:focus-visible {
 #draft::placeholder {
   color: var(--faint);
   font-style: italic;
+}
+
+.time {
+  flex: none;
+  height: 34px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.02em;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.time svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.time:hover:not(:disabled),
+.time[aria-expanded="true"] {
+  border-color: var(--ink);
+  color: var(--paper);
+  background: var(--ink);
+}
+
+.time:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.trash {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--faint);
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.trash svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.trash:hover:not(:disabled) {
+  color: var(--danger);
+  background: var(--accent-soft);
+}
+
+.trash:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.time-menu {
+  position: absolute;
+  right: 6px;
+  bottom: calc(100% + 10px);
+  z-index: 10;
+  width: 214px;
+  padding: 9px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--card);
+  box-shadow: 0 18px 40px -24px rgba(20, 18, 13, 0.55);
+}
+
+.time-menu[hidden] {
+  display: none;
+}
+
+.time-menu .menu-title {
+  grid-column: 1 / -1;
+  margin: 1px 2px 3px;
+  font-family: var(--mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.time-menu button {
+  height: 30px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--mono);
+  font-size: 0.66rem;
+}
+
+.time-menu button:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.time-menu button.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
 }
 
 .send {

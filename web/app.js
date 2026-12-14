@@ -10,7 +10,7 @@ const state = {
   lastDuration: 6,
 };
 
-const DURATIONS = [5, 6, 8, 10];
+const DURATIONS = [3, 4, 5, 6, 7, 8, 9, 10];
 const $ = (selector) => document.querySelector(selector);
 
 async function api(path, options = {}) {
@@ -112,39 +112,63 @@ function renderScene() {
     if (prompt.value !== scene.prompt) prompt.value = scene.prompt;
   }
 
-  $("#counter").textContent = empty
-    ? "No scenes yet"
-    : `Scene ${state.index + 1} of ${scenes.length}`;
   $("#prev").disabled = empty || state.index === 0;
   $("#next").disabled = empty || state.index >= scenes.length - 1;
   $("#delete").disabled = empty;
 
-  renderDurations(empty ? null : scene.duration);
+  renderSeconds(empty ? null : scene.duration);
+  if (empty) setSecondsMenu(false);
   renderClip();
   fit(prompt);
   updateRenderButton();
 }
 
-function renderDurations(active) {
-  const wrap = $("#durations");
-  wrap.innerHTML = "";
+function setSecondsMenu(open) {
+  $("#seconds").setAttribute("aria-expanded", open ? "true" : "false");
+  $("#seconds-menu").hidden = !open;
+}
+
+function buildSecondsMenu() {
+  const menu = $("#seconds-menu");
+  const title = document.createElement("span");
+  title.className = "menu-title";
+  title.textContent = "Seconds";
+  menu.appendChild(title);
+
   for (const seconds of DURATIONS) {
-    const chip = document.createElement("button");
-    chip.type = "button";
-    chip.className =
-      "chip" + (active !== null && Math.abs(active - seconds) < 0.01 ? " active" : "");
-    chip.textContent = `${seconds}s`;
-    chip.disabled = active === null;
-    chip.setAttribute("aria-pressed", chip.classList.contains("active") ? "true" : "false");
-    chip.addEventListener("click", () => {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.dataset.seconds = String(seconds);
+    item.textContent = `${seconds}s`;
+    item.setAttribute("role", "menuitemradio");
+    item.addEventListener("click", () => {
       const scene = state.project.scenes[state.index];
       if (!scene) return;
       scene.duration = seconds;
       state.lastDuration = seconds;
-      renderDurations(seconds);
+      renderSeconds(seconds);
       saveSoon();
+      setSecondsMenu(false);
+      $("#draft").focus();
     });
-    wrap.appendChild(chip);
+    menu.appendChild(item);
+  }
+}
+
+function renderSeconds(active) {
+  const empty = active === null || active === undefined;
+  const button = $("#seconds");
+  button.disabled = empty;
+  if (!empty) state.lastDuration = active;
+  $("#seconds-label").textContent = `${Math.round(
+    empty ? state.lastDuration : active
+  )}s`;
+
+  for (const item of $("#seconds-menu").querySelectorAll("button")) {
+    const value = Number(item.dataset.seconds);
+    const on = !empty && Math.abs(active - value) < 0.01;
+    item.classList.toggle("active", on);
+    item.setAttribute("aria-pressed", on ? "true" : "false");
   }
 }
 
@@ -332,6 +356,36 @@ function closeFilm() {
 }
 
 function bind() {
+  buildSecondsMenu();
+
+  $("#seconds").addEventListener("click", () => {
+    if ($("#seconds").disabled) return;
+    const open = $("#seconds-menu").hidden;
+    setSecondsMenu(open);
+    if (open) {
+      const active = $("#seconds-menu button.active");
+      (active || $("#seconds-menu button")).focus();
+    }
+  });
+
+  $("#seconds-menu").addEventListener("keydown", (event) => {
+    const items = [...$("#seconds-menu").querySelectorAll("button")];
+    const index = items.indexOf(document.activeElement);
+    if (index === -1) return;
+    const steps = {
+      ArrowRight: 1,
+      ArrowLeft: -1,
+      ArrowDown: 4,
+      ArrowUp: -4,
+    };
+    const step = steps[event.key];
+    if (step === undefined) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const next = Math.max(0, Math.min(items.length - 1, index + step));
+    items[next].focus();
+  });
+
   $("#prompt").addEventListener("input", (event) => {
     const scene = state.project.scenes[state.index];
     if (!scene) return;
@@ -361,8 +415,22 @@ function bind() {
   $("#cancel").addEventListener("click", cancelRender);
   $("#close-film").addEventListener("click", closeFilm);
 
+  document.addEventListener("pointerdown", (event) => {
+    if ($("#seconds-menu").hidden) return;
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest("#seconds-menu") || event.target.closest("#seconds")) {
+      return;
+    }
+    setSecondsMenu(false);
+  });
+
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
+      if (!$("#seconds-menu").hidden) {
+        setSecondsMenu(false);
+        $("#seconds").focus();
+        return;
+      }
       closeFilm();
       return;
     }
