@@ -1,0 +1,136 @@
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+from typing import Any
+
+import imageio_ffmpeg
+import numpy as np
+
+from ..config import LTX_MODEL
+from ..jobs import JobCancelled
+from .base import GenerationRequest, VideoBackend
+
+
+def _nearest_frame_count(seconds: float, fps: int, minimum: int = 9, maximum: int = 257) -> int:
+    """LTX-Video needs a frame count of the form 8n+1."""
+    target = max(minimum, int(round(seconds * fps)))
+    frames = max(1, round((target - 1) / 8)) * 8 + 1
+    return max(minimum, min(maximum, frames))
+
+
+class LTXBackend(VideoBackend):
+    """Lightricks LTX-Video running in-process through diffusers.
+
+    Text-to-video is used for the first scene; every later scene is generated
+    with image-to-video from the previous scene's last frame.
+    """
+
+    name = "ltx"
+    label = "LTX-Video (local GPU)"
+    description = (
+        "Runs LTX-Video in-process with diffusers. Needs a CUDA or Apple "
+        "Silicon GPU plus the [gpu] extras (pip install -e '.[gpu]')."
+    )
+
+    _pipes: dict[bool, Any] = {}
+
+    @property
+    def available(self) -> bool:
+        return (
+            importlib.util.find_spec("diffusers") is not None
+            and importlib.util.find_spec("torch") is not None
+        )
+
+    def _load(self, needs_image: bool):
+        import torch
+        from diffusers import LTXImageToVideoPipeline, LTXPipeline
+
+        if needs_image in self._pipes:
+            return self._pipes[needs_image]
+
+        # Keep a single pipeline in memory: loading both would double VRAM.
+        self._pipes.clear()
+        pipeline_cls = LTXImageToVideoPipeline if needs_image else LTXPipeline
+        dtype = torch.bfloat16 if torch.cuda.is_available() else torch.float32
+        pipe = pipeline_cls.from_pretrained(LTX_MODEL, torch_dtype=dtype)
+        pipe.set_progress_bar_config(disable=True)
+        self._pipes[needs_image] = pipe
+        return pipe
+
+    @staticmethod
+    def _place_on_device(pipe: Any, cpu_offload: bool) -> Any:
+        import torch
+
+        if torch.cuda.is_available():
+            if cpu_offload:
+                pipe.enable_model_cpu_offload()
+            else:
+                pipe.to("cuda")
+        elif getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
+            pipe.to("mps")
+        else:
+            pipe.to("cpu")
+        if hasattr(pipe, "vae") and hasattr(pipe.vae, "enable_tiling"):
+            pipe.vae.enable_tiling()
+        return pipe
+
+    def generate(self, req: GenerationRequest) -> Path:
+        import torch
+        from diffusers.utils import load_image
+
+        width = max(128, (req.width // 32) * 32)
+        height = max(128, (req.height // 32) * 32)
+        frame_count = _nearest_frame_count(req.duration, req.fps)
+        needs_image = bool(req.conditioning_image and req.conditioning_image.exists())
+
+        pipe = self._place_on_device(self._load(needs_image), req.cpu_offload)
+        generator = torch.Generator(device="cpu").manual_seed(req.seed)
+
+        def on_step(pipeline, step, timestep, kwargs):
+            if req.cancelled and req.cancelled():
+                raise JobCancelled()
+            if req.progress_cb:
+                req.progress_cb(step / max(1, req.steps))
+            return kwargs
+
+        call_kwargs: dict[str, Any] = {
+            "prompt": req.prompt,
+            "negative_prompt": req.negative_prompt or None,
+            "width": width,
+            "height": height,
+            "num_frames": frame_count,
+            "num_inference_steps": max(1, req.steps),
+            "guidance_scale": req.guidance,
+            "generator": generator,
+            "callback_on_step_end": on_step,
+        }
+        if needs_image:
+            call_kwargs["image"] = load_image(str(req.conditioning_image))
+
+        result = pipe(**call_kwargs)
+        self._write_video(result.frames[0], req.out_path, req.fps)
+        return req.out_path
+
+    @staticmethod
+    def _write_video(frames: Any, out_path: Path, fps: int) -> None:
+        array = frames[0] if isinstance(frames[0], np.ndarray) else np.asarray(frames[0])
+        height, width = array.shape[:2]
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        writer = imageio_ffmpeg.write_frames(
+            str(out_path),
+            (width, height),
+            fps=fps,
+            codec="libx264",
+            pix_fmt_in="rgb24",
+            pix_fmt_out="yuv420p",
+            macro_block_size=1,
+            quality=8,
+        )
+        writer.send(None)
+        try:
+            for frame in frames:
+                data = frame if isinstance(frame, np.ndarray) else np.asarray(frame)
+                writer.send(data.astype(np.uint8).tobytes())
+        finally:
+            writer.close()

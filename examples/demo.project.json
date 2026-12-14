@@ -1,0 +1,36 @@
+{
+  "name": "Ridge at sunrise",
+  "scenes": [
+    {
+      "id": "demo0001",
+      "prompt": "A lone hiker reaches a misty ridge at sunrise. Wide cinematic shot, slow push-in, warm light breaking through clouds.",
+      "duration": 6.0,
+      "seed": null
+    },
+    {
+      "id": "demo0002",
+      "prompt": "Close-up of the hiker's face, wind in their hair, golden hour light, shallow depth of field, gentle handheld sway.",
+      "duration": 5.0,
+      "seed": null
+    },
+    {
+      "id": "demo0003",
+      "prompt": "The hiker starts down the far side of the ridge as mist rolls over the valley. Sweeping crane shot, long shadows.",
+      "duration": 6.0,
+      "seed": null
+    }
+  ],
+  "settings": {
+    "backend": "mock",
+    "width": 480,
+    "height": 320,
+    "fps": 24,
+    "steps": 30,
+    "guidance": 3.0,
+    "negative_prompt": "low quality, blurry, distorted, watermark, text, subtitles, extra fingers",
+    "base_seed": 42,
+    "enhance_prompts": false,
+    "cpu_offload": true
+  },
+  "start_image": null
+}

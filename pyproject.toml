@@ -1,0 +1,74 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sceneditor"
+version = "0.1.0"
+description = "Prompt-driven, scene-by-scene AI video editor that runs fully local on your laptop."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "Scene Editor contributors" }]
+keywords = [
+  "ai-video",
+  "text-to-video",
+  "image-to-video",
+  "diffusers",
+  "ltx-video",
+  "local",
+  "ffmpeg",
+  "open-source",
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Multimedia :: Video",
+]
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+  "pydantic>=2.6",
+  "numpy>=1.26",
+  "pillow>=10.0",
+  "imageio-ffmpeg>=0.5.1",
+]
+
+[project.optional-dependencies]
+gpu = [
+  "torch>=2.3",
+  "diffusers>=0.32",
+  "transformers>=4.44",
+  "accelerate>=0.33",
+  "safetensors>=0.4",
+]
+dev = [
+  "pytest>=8.0",
+  "httpx>=0.27",
+]
+
+[project.scripts]
+sceneditor = "sceneditor.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["sceneditor"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"web" = "sceneditor/web"
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/sceneditor",
+  "/web",
+  "/tests",
+  "/examples",
+  "/README.md",
+  "/LICENSE",
+  "/pyproject.toml",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

@@ -1,0 +1,314 @@
+# Scene Editor
+
+**Prompt-driven, scene-by-scene AI video that runs on your own laptop. Free, local, open source.**
+
+[![CI](https://github.com/your-username/sceneditor/actions/workflows/ci.yml/badge.svg)](https://github.com/your-username/sceneditor/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
+
+---
+
+Most AI video tools give you one 5-second clip per prompt and leave the editing
+to you. Scene Editor instead treats a film as a **sequence of short
+scenes** — each one 5–10 seconds — and renders them in order. Every new scene
+starts from the **last frame of the scene before it**, so light, motion,
+characters and camera direction carry over. The result is a single, coherent
+video instead of a pile of unrelated clips.
+
+It is a small local web app: a FastAPI server, a dependency-free browser
+editor, `ffmpeg` for stitching, and [LTX-Video](https://github.com/Lightricks/LTX-Video)
+running in-process through `diffusers`. No accounts, no cloud, no per-second
+billing, no telemetry.
+
+> **Status:** alpha. The pipeline, API, editor and tests are functional today.
+> Expect rough edges, and expect model quality to depend heavily on your GPU.
+
+---
+
+## Why this exists
+
+- **Scene-first, not clip-first.** You write a film as a list of scenes, not as
+  a slot machine. The editor shows exactly how scene _N+1_ continues scene _N_.
+- **True continuity.** The next scene is generated as image-to-video from the
+  previous scene's final frame, rather than being cross-faded after the fact.
+- **Free and private.** Free open models run on your machine. Nothing is
+  uploaded, nothing is metered.
+- **Simple but powerful.** One textarea per scene, a duration slider, one
+  render button. The complexity lives in the renderer, not the UI.
+- **Hackable.** One abstract backend class; adding a new local video model is a
+  single file.
+
+## Features
+
+- Browser editor with reorderable scenes, per-scene prompts, 5–10s duration
+  sliders, and live per-scene previews.
+- Automatic last-frame chaining so each scene starts where the previous ended.
+- One-click final cut, automatically stitched and re-encoded with `ffmpeg`.
+- Pluggable backends:
+  - `mock` — colourful placeholder clips, no GPU, used for the demo and tests.
+  - `ltx` — Lightricks LTX-Video via `diffusers`, text-to-video + image-to-video.
+- Optional prompt enhancement through a **free local LLM** (Ollama), so scene
+  prompts get shot type, lighting and motion detail without leaving the machine.
+- Autosaving project file, cancellable renders, live progress, and per-scene
+  "next scene starts from this frame" thumbnails.
+- Tests and CI that run the whole pipeline end to end with the mock backend.
+
+## How it works
+
+```
+ scene 1 prompt ──► text-to-video ──► clip 1 ──► last frame 1
+                                                     │
+ scene 2 prompt ──► image-to-video ◄─────────────────┘
+                        │
+                        ├──► clip 2 ──► last frame 2
+                        │                    │
+ scene 3 prompt ──► image-to-video ◄─────────┘
+                        │
+                        └──► clip 3
+                                │
+        clip 1 + clip 2 + clip 3 ──► ffmpeg concat ──► final.mp4
+```
+
+1. The first scene is text-to-video (or image-to-video if you provide a
+   `start_image`).
+2. Its final frame is extracted with `ffmpeg`.
+3. That frame conditions the next scene (image-to-video).
+4. Repeat for every scene, then concatenate the clips into one film.
+
+Because each clip is generated from the previous clip's actual pixels, the
+scenes share colour, lighting and composition instead of merely being cut
+together.
+
+## Quickstart (no GPU needed)
+
+Requires Python 3.10+ and `git`.
+
+```bash
+git clone https://github.com/your-username/sceneditor.git
+cd sceneditor
+
+python -m venv .venv
+# Windows
+.venv\Scripts\activate
+# macOS / Linux
+source .venv/bin/activate
+
+pip install -e .
+
+sceneditor
+```
+
+Your browser opens at <http://127.0.0.1:8765> with a three-scene starter film.
+The default backend is `mock`, so you can add scenes, render, watch the
+per-scene clips and the final cut immediately — no model download, no GPU.
+
+`ffmpeg` is bundled through [`imageio-ffmpeg`](https://github.com/imageio/imageio-ffmpeg),
+so there is nothing else to install.
+
+## Real generation with LTX-Video
+
+You need a machine with a supported GPU (CUDA, or Apple Silicon via MPS) and
+enough VRAM. Install the GPU extras:
+
+```bash
+pip install -e ".[gpu]"
+```
+
+Then pick **LTX-Video (local GPU)** as the backend in the editor. The first
+render downloads the model from Hugging Face (several GB); later renders reuse
+the cache.
+
+**Reasonable starting points** (all configurable in the Film panel):
+
+| Hardware            | Resolution | Frames | Steps | Notes                          |
+| ------------------- | ---------- | ------ | ----- | ------------------------------ |
+| 16 GB+ VRAM         | 704 × 480  | 121    | 30    | Closest to LTX defaults        |
+| 12 GB VRAM          | 480 × 320  | 121    | 25–30 | Keep CPU offload on (default)  |
+| 8 GB VRAM           | 384 × 256  | 97     | 15–20 | Slower, softer motion          |
+| CPU-only / no GPU   | —          | —      | —     | Use the mock backend           |
+
+**Model selection.** The default is `Lightricks/LTX-Video` — the compact 2B
+model, which needs roughly 10 GB of VRAM and is the best fit for laptops.
+Other checkpoints are available, but note that the newest ones use a different
+diffusers pipeline class:
+
+- `Lightricks/LTX-Video-0.9.5` — 13B, better quality, much more VRAM. It loads
+  through the same `LTXPipeline` this backend uses.
+- `Lightricks/LTX-Video-0.9.7-distilled` and
+  `Lightricks/LTX-Video-0.9.8-13B-distilled` — faster distilled checkpoints
+  that require `LTXConditionPipeline`. **Not supported by this backend yet**
+  (see roadmap). If you run a guidance-distilled checkpoint, set guidance to
+  `1.0` and steps to 4–10.
+
+To use another compatible checkpoint:
+
+```bash
+# Windows (PowerShell)
+$env:SCENEDITOR_LTX_MODEL = "Lightricks/LTX-Video-0.9.5"
+# macOS / Linux
+export SCENEDITOR_LTX_MODEL="Lightricks/LTX-Video-0.9.5"
+```
+
+Other settings that matter:
+
+- **Frame counts** follow LTX's `8n+1` rule automatically, so a 6-second scene
+  at 24 fps becomes 145 frames.
+- **Resolution** is snapped to multiples of 32.
+- **CPU offload** (on by default) lets a smaller GPU run bigger models at the
+  cost of speed. Turn it off if you have headroom.
+- **Seeds** are derived from the project's base seed plus the scene index, so a
+  render is reproducible and each scene still varies.
+
+## Prompt enhancement with a local LLM
+
+The ✨ button rewrites a scene prompt into a camera-aware description. It talks
+to [Ollama](https://ollama.com) on `http://localhost:11434`, so it is free and
+offline too:
+
+```bash
+ollama pull llama3.2
+```
+
+Enable **Enhance prompts with a local LLM** in the Film panel to apply it to
+every scene during a render, or click ✨ on a scene to enhance just that one.
+Configure the model and URL with `SCENEDITOR_OLLAMA_MODEL` and `SCENEDITOR_OLLAMA_URL`.
+
+## Project format
+
+Projects are plain JSON, saved to `data/project.json` and easy to version,
+share or generate:
+
+```json
+{
+  "name": "Ridge at sunrise",
+  "scenes": [
+    {
+      "id": "a1b2c3d4",
+      "prompt": "A lone hiker reaches a misty ridge at sunrise, wide cinematic shot",
+      "duration": 6.0,
+      "seed": null
+    },
+    {
+      "id": "e5f6a7b8",
+      "prompt": "Close-up of the hiker's face, wind in hair, golden hour",
+      "duration": 5.0,
+      "seed": null
+    }
+  ],
+  "settings": {
+    "backend": "mock",
+    "width": 480,
+    "height": 320,
+    "fps": 24,
+    "steps": 30,
+    "guidance": 3.0,
+    "negative_prompt": "low quality, blurry, distorted, watermark, text",
+    "base_seed": 42,
+    "enhance_prompts": false,
+    "cpu_offload": true
+  },
+  "start_image": null
+}
+```
+
+Set `start_image` to an image path to open the film on a specific frame instead
+of a text-only first scene. A ready-made example lives in
+[`examples/demo.project.json`](examples/demo.project.json).
+
+## HTTP API
+
+The editor is a thin client over a small JSON API, so you can script it:
+
+| Method | Path                      | Purpose                                  |
+| ------ | ------------------------- | ---------------------------------------- |
+| GET    | `/api/health`             | Version and Python info                  |
+| GET    | `/api/project`            | Load the saved project                   |
+| PUT    | `/api/project`            | Save a project                           |
+| GET    | `/api/backends`           | List backends and availability           |
+| POST   | `/api/enhance`            | Enhance one prompt via local Ollama      |
+| POST   | `/api/generate`           | Start a render, returns `job_id`         |
+| GET    | `/api/jobs/{id}`          | Job status, progress, per-scene results  |
+| POST   | `/api/jobs/{id}/cancel`   | Cancel a running render                  |
+
+Rendered files are served from `/media/{job_id}/…`.
+
+## Configuration
+
+| Variable          | Default                     | Purpose                          |
+| ----------------- | --------------------------- | -------------------------------- |
+| `SCENEDITOR_DATA_DIR`    | `./data`                    | Projects, renders, temp frames   |
+| `SCENEDITOR_LTX_MODEL`   | `Lightricks/LTX-Video`      | HF model id for the LTX backend  |
+| `SCENEDITOR_OLLAMA_URL`  | `http://localhost:11434`    | Local LLM endpoint               |
+| `SCENEDITOR_OLLAMA_MODEL`| `llama3.2`                  | Ollama model for enhancement     |
+
+## Roadmap
+
+- [ ] Wan 2.2 and Open-Sora backends (same interface, more choice).
+- [ ] Support newer LTX `LTXConditionPipeline` checkpoints (0.9.7/0.9.8
+      distilled).
+- [ ] Optional 0.25–0.5s crossfade at scene seams in addition to last-frame
+      conditioning.
+- [ ] Per-scene regenerate and "lock" so re-renders only touch changed scenes.
+- [ ] Model manager in the UI (download, quantise, pick checkpoints).
+- [ ] Timeline view with drag-to-reorder and frame-accurate trim.
+- [ ] Audio: ambient beds, generated stings, and scene-level ducking.
+- [ ] Export an EDL/XML so the result can be finished in Resolve or Premiere.
+- [ ] One-command Docker image and a Windows installer.
+
+## Design notes and prior art
+
+Being honest about the landscape makes the project better:
+
+- [ComfyUI](https://github.com/comfyanonymous/ComfyUI), [Open-Sora](https://github.com/hpcaitech/Open-Sora)
+  and the [LTX-Video](https://github.com/Lightricks/LTX-Video) repo can all
+  produce chained clips, but they are node graphs or research code. You have to
+  know the workflow before you can make a film.
+- Closed products (Runway, Pika, Google Flow, and editor-style tools such as
+  Diffusion Studio or Memo) offer polished multi-scene generation, but they are
+  hosted, metered and closed.
+- What is missing is a **small, local, free, scene-first app** that treats
+  continuity as the core primitive, runs on a laptop, and stays hackable. That
+  is the gap this project aims at.
+
+Design principles:
+
+1. **Continuity is a pipeline property, not a UI feature.** Chaining happens in
+   the renderer, so any backend that supports image-to-video gets it for free.
+2. **Every render is reproducible.** Seeds are explicit; project files are the
+   source of truth.
+3. **The core must run without a GPU.** The mock backend keeps the editor,
+   tests and CI usable on any machine.
+4. **No lock-in.** Plain JSON projects, plain MP4 outputs, one backend class to
+   extend.
+
+## Development
+
+```bash
+pip install -e ".[dev]"
+pytest
+```
+
+The test suite renders real MP4s with the mock backend, checks the chaining
+artefacts, stitches a final cut, and exercises the HTTP API — no GPU required.
+CI runs it on every push.
+
+Project layout:
+
+```
+sceneditor/
+  backends/     # backend interface + mock and LTX implementations
+  pipeline.py   # scene loop, chaining, progress
+  stitch.py     # ffmpeg last-frame extraction and concatenation
+  main.py       # FastAPI app and JSON API
+  jobs.py       # background render jobs
+web/            # dependency-free browser editor
+tests/          # end-to-end pipeline and API tests
+```
+
+Contributions are welcome, especially new backends and tests on real GPUs.
+Open an issue before starting a large change so we can agree on the shape.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Model weights keep their own licences; check the
+model card before commercial use.
