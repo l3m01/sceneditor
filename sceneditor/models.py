@@ -17,7 +17,7 @@ class Scene(BaseModel):
 
 
 class RenderSettings(BaseModel):
-    backend: str = "mock"
+    backend: str = "ltx"
     width: int = Field(default=480, ge=64, le=1920)
     height: int = Field(default=320, ge=64, le=1080)
     fps: int = Field(default=24, ge=4, le=30)

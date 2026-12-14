@@ -1,4 +1,4 @@
-{
+﻿{
   "name": "Ridge at sunrise",
   "scenes": [
     {
@@ -21,7 +21,7 @@
     }
   ],
   "settings": {
-    "backend": "mock",
+    "backend": "ltx",
     "width": 480,
     "height": 320,
     "fps": 24,

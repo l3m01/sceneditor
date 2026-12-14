@@ -6,6 +6,7 @@ const state = {
   pollTimer: null,
   saveTimer: null,
   busy: false,
+  noBackend: false,
   lastDuration: 6,
 };
 
@@ -84,7 +85,8 @@ function showProgress(visible) {
 
 function updateRenderButton() {
   const button = $("#render");
-  button.disabled = state.busy || !state.project.scenes.length;
+  button.disabled =
+    state.busy || state.noBackend || !state.project.scenes.length;
   button.textContent = state.busy ? "Rendering…" : "Render film";
 }
 
@@ -195,7 +197,7 @@ function addScene() {
   invalidateResults();
   renderScene();
   saveSoon();
-  setStatus("");
+  if (!state.noBackend) setStatus("");
   draft.focus();
 }
 
@@ -399,6 +401,10 @@ async function init() {
     if (preferred && state.project.settings.backend !== preferred.name) {
       state.project.settings.backend = preferred.name;
       saveSoon();
+    }
+    if (!available.length) {
+      state.noBackend = true;
+      setStatus("GPU backend not found — see README", "warn");
     }
 
     bind();

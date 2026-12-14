@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 import platform
 
 from fastapi import FastAPI, HTTPException
@@ -71,7 +72,12 @@ def health() -> dict[str, str]:
 def get_project() -> Project:
     if PROJECT_FILE.is_file():
         try:
-            return Project.model_validate_json(PROJECT_FILE.read_text(encoding="utf-8"))
+            project = Project.model_validate_json(PROJECT_FILE.read_text(encoding="utf-8"))
+            # Older project files may point at backends that no longer exist.
+            known = {entry["name"] for entry in list_backends()}
+            if project.settings.backend not in known:
+                project.settings.backend = RenderSettings().backend
+            return project
         except Exception:  # noqa: BLE001 - fall back to the starter project
             pass
     return default_project()
@@ -106,12 +112,24 @@ def generate(project: Project) -> dict[str, object]:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     if not backend.available:
+        missing = [
+            module
+            for module in ("torch", "diffusers")
+            if importlib.util.find_spec(module) is None
+        ]
+        if missing:
+            hint = (
+                f"missing Python packages: {', '.join(missing)}. "
+                "Install the GPU extras with: pip install -e \".[gpu]\""
+            )
+        else:
+            hint = (
+                "no CUDA or Apple Silicon GPU was detected. "
+                "Real video generation needs a GPU; there is no placeholder backend."
+            )
         raise HTTPException(
             status_code=400,
-            detail=(
-                f"Backend '{backend.name}' is unavailable. Install the GPU extras "
-                "(pip install -e '.[gpu]') on a machine with a supported GPU."
-            ),
+            detail=f"Backend '{backend.name}' is unavailable — {hint}",
         )
     job = jobs.create(project)
     jobs.start(job, run_job)

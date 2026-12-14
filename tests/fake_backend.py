@@ -8,24 +8,22 @@ import imageio_ffmpeg
 import numpy as np
 from PIL import Image, ImageDraw
 
-from ..jobs import JobCancelled
-from .base import GenerationRequest, VideoBackend
+from sceneditor.backends.base import GenerationRequest, VideoBackend
+from sceneditor.jobs import JobCancelled
 
 
-class MockBackend(VideoBackend):
-    """Renders colourful placeholder clips with zero ML dependencies.
+class FakeBackend(VideoBackend):
+    """Test-only backend: coloured frames, zero ML dependencies.
 
-    It exists so the editor, the chaining pipeline and the tests work on any
-    machine. When it receives a conditioning image it tints the new scene from
-    that image's dominant colour, which makes the last-frame chaining visible.
+    It is NOT shipped with the app and cannot be selected at runtime. It exists
+    so pytest and CI can exercise the chaining pipeline, ffmpeg stitching and
+    the HTTP API without a GPU. Colour is derived from the conditioning image,
+    which makes last-frame chaining assertable in tests.
     """
 
-    name = "mock"
-    label = "Mock (offline demo)"
-    description = (
-        "Generates colourful test clips without a GPU. Use it to try the "
-        "editor and to test the pipeline end to end."
-    )
+    name = "fake"
+    label = "Fake (tests only)"
+    description = "Renders synthetic frames for the test suite. Not user selectable."
 
     @property
     def available(self) -> bool:
@@ -58,7 +56,7 @@ class MockBackend(VideoBackend):
             for index in range(frame_count):
                 if req.cancelled and req.cancelled():
                     raise JobCancelled()
-                frame = self._frame(index, frame_count, width, height, hue, req.prompt)
+                frame = self._frame(index, frame_count, width, height, hue)
                 writer.send(np.asarray(frame, dtype=np.uint8).tobytes())
                 if req.progress_cb:
                     req.progress_cb((index + 1) / frame_count)
@@ -79,7 +77,6 @@ class MockBackend(VideoBackend):
         width: int,
         height: int,
         hue: float,
-        prompt: str,
     ) -> Image.Image:
         progress = index / max(1, total - 1)
         ramp = np.linspace(0.0, 1.0, height, dtype=np.float32)[:, None]
@@ -105,7 +102,4 @@ class MockBackend(VideoBackend):
             ],
             fill=(255, 255, 255),
         )
-        draw.text((8, 8), f"mock scene · {index + 1}/{total}", fill=(255, 255, 255))
-        if prompt:
-            draw.text((8, height - 16), prompt[:72], fill=(255, 255, 255))
         return image

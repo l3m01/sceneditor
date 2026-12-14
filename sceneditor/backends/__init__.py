@@ -1,22 +1,24 @@
 from __future__ import annotations
 
 from .base import GenerationRequest, VideoBackend
-from .mock import MockBackend
 
 _REGISTRY: dict[str, VideoBackend] = {}
 
 
-def _register(backend: VideoBackend) -> None:
+def register_backend(backend: VideoBackend) -> None:
+    """Register a backend instance.
+
+    Public so third parties (and the test suite) can plug in their own
+    implementation without editing the package.
+    """
     _REGISTRY[backend.name] = backend
 
 
 def _load_all() -> None:
-    if _REGISTRY:
-        return
-    _register(MockBackend())
-    from .ltx import LTXBackend
+    if "ltx" not in _REGISTRY:
+        from .ltx import LTXBackend
 
-    _register(LTXBackend())
+        register_backend(LTXBackend())
 
 
 def get_backend(name: str) -> VideoBackend:
@@ -24,8 +26,10 @@ def get_backend(name: str) -> VideoBackend:
     try:
         return _REGISTRY[name]
     except KeyError:
-        available = ", ".join(sorted(_REGISTRY))
-        raise ValueError(f"Unknown backend '{name}'. Available: {available}") from None
+        available = ", ".join(sorted(_REGISTRY)) or "none"
+        raise ValueError(
+            f"Unknown backend '{name}'. Available: {available}"
+        ) from None
 
 
 def list_backends() -> list[dict[str, object]]:
@@ -46,4 +50,5 @@ __all__ = [
     "VideoBackend",
     "get_backend",
     "list_backends",
+    "register_backend",
 ]

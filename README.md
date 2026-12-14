@@ -48,14 +48,15 @@ billing, no telemetry.
   box at the bottom. Type a scene, press Enter, use ← → to move between scenes.
   No timeline, no settings panel, no clutter. The finished clip appears next to
   the prompt as it renders.
+- One real backend: Lightricks **LTX-Video** via `diffusers` — text-to-video for
+  the first scene, image-to-video for every scene after it. No placeholder clips.
+- Pluggable: one abstract backend class, so another local model is a single file.
 - Automatic last-frame chaining so each scene starts where the previous ended.
 - One-click final cut, automatically stitched and re-encoded with `ffmpeg`.
 - Five-, six-, eight- or ten-second scenes.
-- Pluggable backends:
-  - `mock` — colourful placeholder clips, no GPU, used for the demo and tests.
-  - `ltx` — Lightricks LTX-Video via `diffusers`, text-to-video + image-to-video.
 - Autosaving project file, cancellable renders and live progress.
-- Tests and CI that run the whole pipeline end to end with the mock backend.
+- Tests and CI that exercise the whole pipeline end to end with a stub backend
+  that lives in `tests/` and is never selectable in the app.
 
 ## How it works
 
@@ -83,9 +84,9 @@ Because each clip is generated from the previous clip's actual pixels, the
 scenes share colour, lighting and composition instead of merely being cut
 together.
 
-## Quickstart (no GPU needed)
+## Quickstart
 
-Requires Python 3.10+ and `git`.
+Requires Python 3.10+, `git`, and a GPU with enough VRAM (see the table below).
 
 ```bash
 git clone https://github.com/l3m01/sceneditor.git
@@ -97,30 +98,23 @@ python -m venv .venv
 # macOS / Linux
 source .venv/bin/activate
 
-pip install -e .
+pip install -e ".[gpu]"
 
 sceneditor
 ```
 
 Your browser opens at <http://127.0.0.1:8765> with a three-scene starter film.
-The default backend is `mock`, so you can edit the scenes, add new ones, render,
-watch the clips and the final cut immediately — no model download, no GPU.
+The first render downloads the LTX-Video weights from Hugging Face (several GB);
+later renders reuse the cache.
 
 `ffmpeg` is bundled through [`imageio-ffmpeg`](https://github.com/imageio/imageio-ffmpeg),
 so there is nothing else to install.
 
-## Real generation with LTX-Video
+## Hardware
 
-You need a machine with a supported GPU (CUDA, or Apple Silicon via MPS) and
-enough VRAM. Install the GPU extras:
-
-```bash
-pip install -e ".[gpu]"
-```
-
-With the extras installed the app uses LTX-Video automatically; without them it
-uses the mock backend. The first render downloads the model from Hugging Face
-(several GB); later renders reuse the cache.
+LTX-Video runs in-process through `diffusers`. There is no placeholder backend:
+if the GPU stack is missing, the render button tells you exactly what to install
+instead of filling your project with fake clips.
 
 **Reasonable starting points** (defaults live in the project file):
 
@@ -129,7 +123,7 @@ uses the mock backend. The first render downloads the model from Hugging Face
 | 16 GB+ VRAM         | 704 × 480  | 121    | 30    | Closest to LTX defaults        |
 | 12 GB VRAM          | 480 × 320  | 121    | 25–30 | Keep CPU offload on (default)  |
 | 8 GB VRAM           | 384 × 256  | 97     | 15–20 | Slower, softer motion          |
-| CPU-only / no GPU   | —          | —      | —     | Use the mock backend           |
+| CPU-only            | —          | —      | —     | Not supported: generation needs a GPU |
 
 **Model selection.** The default is `Lightricks/LTX-Video` — the compact 2B
 model, which needs roughly 10 GB of VRAM and is the best fit for laptops.
@@ -201,7 +195,7 @@ share or generate:
     }
   ],
   "settings": {
-    "backend": "mock",
+    "backend": "ltx",
     "width": 480,
     "height": 320,
     "fps": 24,
@@ -282,8 +276,8 @@ Design principles:
    the renderer, so any backend that supports image-to-video gets it for free.
 2. **Every render is reproducible.** Seeds are explicit; project files are the
    source of truth.
-3. **The core must run without a GPU.** The mock backend keeps the editor,
-   tests and CI usable on any machine.
+3. **Real output only.** No placeholder backend ships with the app; the test
+   suite registers a synthetic one from `tests/`, which is never selectable.
 4. **No lock-in.** Plain JSON projects, plain MP4 outputs, one backend class to
    extend.
 
@@ -294,15 +288,15 @@ pip install -e ".[dev]"
 pytest
 ```
 
-The test suite renders real MP4s with the mock backend, checks the chaining
-artefacts, stitches a final cut, and exercises the HTTP API — no GPU required.
-CI runs it on every push.
+The test suite renders real MP4s through a synthetic backend defined in
+`tests/fake_backend.py`, checks the chaining artefacts, stitches a final cut, and
+exercises the HTTP API — no GPU required. CI runs it on every push.
 
 Project layout:
 
 ```
 sceneditor/
-  backends/     # backend interface + mock and LTX implementations
+  backends/     # backend interface + LTX implementation
   pipeline.py   # scene loop, chaining, progress
   stitch.py     # ffmpeg last-frame extraction and concatenation
   main.py       # FastAPI app and JSON API

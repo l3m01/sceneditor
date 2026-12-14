@@ -13,8 +13,11 @@ def test_default_project_and_backends() -> None:
     assert project.json()["scenes"]
 
     backends = client.get("/api/backends").json()["backends"]
-    mock = next(backend for backend in backends if backend["name"] == "mock")
-    assert mock["available"] is True
+    names = {backend["name"] for backend in backends}
+    assert "fake" in names
+    assert "mock" not in names
+    fake = next(backend for backend in backends if backend["name"] == "fake")
+    assert fake["available"] is True
 
 
 def test_project_round_trips() -> None:
@@ -28,7 +31,7 @@ def test_project_round_trips() -> None:
 def test_render_job_end_to_end() -> None:
     project = client.get("/api/project").json()
     project["settings"].update(
-        {"backend": "mock", "width": 160, "height": 96, "fps": 8}
+        {"backend": "fake", "width": 160, "height": 96, "fps": 8}
     )
     project["scenes"] = project["scenes"][:1]
     project["scenes"][0]["duration"] = 1.0

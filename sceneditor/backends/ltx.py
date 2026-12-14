@@ -34,13 +34,23 @@ class LTXBackend(VideoBackend):
     )
 
     _pipes: dict[bool, Any] = {}
+    _gpu: bool | None = None
 
     @property
     def available(self) -> bool:
-        return (
-            importlib.util.find_spec("diffusers") is not None
-            and importlib.util.find_spec("torch") is not None
-        )
+        if (
+            importlib.util.find_spec("diffusers") is None
+            or importlib.util.find_spec("torch") is None
+        ):
+            return False
+        if LTXBackend._gpu is None:
+            import torch
+
+            mps = getattr(torch.backends, "mps", None)
+            LTXBackend._gpu = bool(
+                torch.cuda.is_available() or (mps is not None and mps.is_available())
+            )
+        return LTXBackend._gpu
 
     def _load(self, needs_image: bool):
         import torch

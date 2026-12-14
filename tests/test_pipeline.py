@@ -13,7 +13,7 @@ def make_project(scene_count: int = 2) -> Project:
             for index in range(scene_count)
         ],
         settings=RenderSettings(
-            backend="mock", width=160, height=96, fps=8, steps=4
+            backend="fake", width=160, height=96, fps=8, steps=4
         ),
     )
 

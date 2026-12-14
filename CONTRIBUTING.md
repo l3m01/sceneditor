@@ -44,7 +44,7 @@ python -m venv .venv
 # macOS / Linux
 source .venv/bin/activate
 
-pip install -e ".[gpu]"   # or `pip install -e .` for the mock backend only
+pip install -e ".[gpu]"   # required: real generation needs a CUDA or MPS GPU
 python -m pytest
 python -m sceneditor
 ```
@@ -52,7 +52,7 @@ python -m sceneditor
 Notes:
 
 - Run `python -m pytest` before opening a PR; the suite covers the full render
-  loop with the mock backend, so no GPU is needed.
+  loop with a synthetic backend defined in `tests/`, so no GPU is needed.
 - Do **not** commit `data/`, rendered media, or model weights.
 - If you change `web/`, check the page in a browser: add a scene, move between
   scenes, render, and confirm the final cut plays.
