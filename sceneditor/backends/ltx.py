@@ -15,19 +15,43 @@ from .base import GenerationRequest, VideoBackend
 
 # Errors that mean the weights on disk are truncated rather than missing.
 _DAMAGED_HINTS = (
-    "error parsing line",
-    "spiece.model",
     "invalid header",
     "header too large",
     "unexpected end of file",
     "unexpected eof",
     "truncated",
+    "could not parse modelproto",
+    "error while deserializing",
+)
+
+# transformers >= 5 reads a binary .model file with a text BPE reader when the
+# sentencepiece backend is missing, which fails on the very first byte.
+_TOKENIZER_HINTS = (
+    "error parsing line",
+    "tiktoken",
+    "spiece.model",
+    "sentencepiece",
 )
 
 
 def _cache_is_damaged(error: Exception) -> bool:
     text = str(error).lower()
     return any(hint in text for hint in _DAMAGED_HINTS)
+
+
+def _tokenizer_backend_broken(error: Exception) -> bool:
+    text = str(error).lower()
+    return any(hint in text for hint in _TOKENIZER_HINTS)
+
+
+def _tokenizer_message(error: Exception) -> str:
+    return (
+        "The T5 tokenizer could not be read: the sentencepiece backend is "
+        f"missing or broken ({error}). transformers then falls back to a text "
+        "reader, which cannot parse the binary spiece.model. Install it and "
+        'restart the editor: pip install "sentencepiece>=0.2.1" "protobuf>=4.25" '
+        '(or reinstall the extras: pip install -e ".[gpu]").'
+    )
 
 
 def _damaged_message(error: Exception) -> str:
@@ -108,9 +132,11 @@ class LTXBackend(VideoBackend):
             dtype = torch.float32
         try:
             pipe = pipeline_cls.from_pretrained(LTX_MODEL, torch_dtype=dtype)
-        except (ValueError, OSError) as error:
-            # A half-written cache file surfaces as a parse error deep in the
-            # tokenizer or the safetensors loader; make the fix obvious.
+        except (ValueError, OSError, ImportError) as error:
+            # A broken/missing sentencepiece backend and a half-written cache
+            # file both surface as parse errors; say which one it is.
+            if _tokenizer_backend_broken(error):
+                raise RuntimeError(_tokenizer_message(error)) from error
             if not _cache_is_damaged(error):
                 raise
             raise RuntimeError(_damaged_message(error)) from error

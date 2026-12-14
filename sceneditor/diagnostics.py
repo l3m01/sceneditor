@@ -11,7 +11,21 @@ from .model_cache import cached_size_gb
 
 
 def _has(module: str) -> bool:
-    return importlib.util.find_spec(module) is not None
+    try:
+        return importlib.util.find_spec(module) is not None
+    except (ImportError, ValueError):
+        return False
+
+
+_PACKAGES = {
+    "torch": "torch",
+    "diffusers": "diffusers",
+    "transformers": "transformers",
+    "accelerate": "accelerate",
+    "safetensors": "safetensors",
+    "sentencepiece": "sentencepiece",
+    "protobuf": "google.protobuf",
+}
 
 
 def collect() -> dict[str, object]:
@@ -25,10 +39,7 @@ def collect() -> dict[str, object]:
             1,
         ),
     }
-    info["packages"] = {
-        name: _has(name)
-        for name in ("torch", "diffusers", "transformers", "accelerate", "safetensors")
-    }
+    info["packages"] = {name: _has(module) for name, module in _PACKAGES.items()}
     info["weights_gb"] = cached_size_gb()
 
     if _has("torch"):
@@ -77,6 +88,12 @@ def report() -> int:
     if missing:
         print(f"\n  missing     {', '.join(missing)}")
         print('  install     pip install -e ".[gpu]"')
+    tokenizer_missing = [
+        name for name in ("sentencepiece", "protobuf") if not packages.get(name)
+    ]
+    if tokenizer_missing:
+        print("  -> the T5 tokenizer needs sentencepiece and protobuf;")
+        print("     without them the render fails on spiece.model.")
     if "torch" in info:
         print(f"\n  torch       {info['torch']}  (CUDA build: {info.get('cuda_built')})")
     if "diffusers" in info:

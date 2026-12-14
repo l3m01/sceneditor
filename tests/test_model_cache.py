@@ -46,10 +46,18 @@ def test_reset_removes_weights(cache):
 
 
 def test_damage_detection_matches_cache_errors():
-    from sceneditor.backends.ltx import _cache_is_damaged
+    from sceneditor.backends.ltx import _cache_is_damaged, _tokenizer_backend_broken
 
-    assert _cache_is_damaged(
-        ValueError("Error parsing line b'\\x0e' in /root/.cache/x/tokenizer/spiece.model")
+    tokenizer_error = ValueError(
+        "Error parsing line b'\\x0e' in /root/.cache/x/tokenizer/spiece.model"
     )
-    assert _cache_is_damaged(OSError("invalid header: buffer is too short"))
+    # This one is a missing sentencepiece backend, not a corrupt download.
+    assert _tokenizer_backend_broken(tokenizer_error)
+    assert not _cache_is_damaged(tokenizer_error)
+
+    header_error = OSError("invalid header: buffer is too short")
+    assert _cache_is_damaged(header_error)
+    assert not _tokenizer_backend_broken(header_error)
+
     assert not _cache_is_damaged(RuntimeError("CUDA out of memory"))
+    assert _tokenizer_backend_broken(ImportError("sentencepiece is not installed"))

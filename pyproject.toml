@@ -43,6 +43,8 @@ gpu = [
   "transformers>=4.44",
   "accelerate>=0.33",
   "safetensors>=0.4",
+  "sentencepiece>=0.2.1",
+  "protobuf>=4.25",
 ]
 dev = [
   "pytest>=8.0",
