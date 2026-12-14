@@ -107,8 +107,17 @@ Your browser opens at <http://127.0.0.1:8765> with a three-scene starter film.
 The first render downloads the LTX-Video weights from Hugging Face (several GB);
 later renders reuse the cache.
 
+`sceneditor --check` prints the Python version, package versions, GPU, VRAM and
+free disk, and tells you what is missing before you try to render.
+
 `ffmpeg` is bundled through [`imageio-ffmpeg`](https://github.com/imageio/imageio-ffmpeg),
 so there is nothing else to install.
+
+**No local GPU?** The same commands work on a cloud GPU pod. See
+[`deploy/README.md`](deploy/README.md) for RunPod / Vast.ai instructions, the
+bundled `Dockerfile`, and a free Colab notebook. Vercel and Runway are not an
+option: Vercel has no GPU or persistent disk, and Runway is a hosted API rather
+than a machine you can install into.
 
 ## Hardware
 

@@ -64,11 +64,14 @@ include = [
   "/web",
   "/tests",
   "/examples",
+  "/deploy",
   "/README.md",
   "/LICENSE",
   "/NOTICE",
   "/CONTRIBUTING.md",
   "/COMMERCIAL.md",
+  "/Dockerfile",
+  "/.dockerignore",
   "/pyproject.toml",
 ]
 

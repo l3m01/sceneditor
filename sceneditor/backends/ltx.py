@@ -52,37 +52,52 @@ class LTXBackend(VideoBackend):
             )
         return LTXBackend._gpu
 
-    def _load(self, needs_image: bool):
+    def _load(self, needs_image: bool, cpu_offload: bool):
+        import gc
+
         import torch
         from diffusers import LTXImageToVideoPipeline, LTXPipeline
 
         if needs_image in self._pipes:
             return self._pipes[needs_image]
 
-        # Keep a single pipeline in memory: loading both would double VRAM.
-        self._pipes.clear()
+        # Only one pipeline at a time: each one carries a 2B transformer and a
+        # T5-XXL text encoder.
+        if self._pipes:
+            self._pipes.clear()
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+
         pipeline_cls = LTXImageToVideoPipeline if needs_image else LTXPipeline
-        dtype = torch.bfloat16 if torch.cuda.is_available() else torch.float32
+        if torch.cuda.is_available():
+            # T4 / older cards do not do bfloat16 natively; fp16 is much faster.
+            major = torch.cuda.get_device_capability(0)[0]
+            dtype = torch.bfloat16 if major >= 8 else torch.float16
+        else:
+            dtype = torch.float32
         pipe = pipeline_cls.from_pretrained(LTX_MODEL, torch_dtype=dtype)
         pipe.set_progress_bar_config(disable=True)
-        self._pipes[needs_image] = pipe
-        return pipe
-
-    @staticmethod
-    def _place_on_device(pipe: Any, cpu_offload: bool) -> Any:
-        import torch
 
         if torch.cuda.is_available():
             if cpu_offload:
-                pipe.enable_model_cpu_offload()
+                vram = torch.cuda.get_device_properties(0).total_memory / 1024**3
+                if vram < 12:
+                    # The T5-XXL encoder alone is ~9 GB in bf16, so on small
+                    # cards only one block can live on the GPU at a time.
+                    pipe.enable_sequential_cpu_offload()
+                else:
+                    pipe.enable_model_cpu_offload()
             else:
                 pipe.to("cuda")
         elif getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
             pipe.to("mps")
         else:
             pipe.to("cpu")
+
         if hasattr(pipe, "vae") and hasattr(pipe.vae, "enable_tiling"):
             pipe.vae.enable_tiling()
+        self._pipes[needs_image] = pipe
         return pipe
 
     def generate(self, req: GenerationRequest) -> Path:
@@ -94,7 +109,7 @@ class LTXBackend(VideoBackend):
         frame_count = _nearest_frame_count(req.duration, req.fps)
         needs_image = bool(req.conditioning_image and req.conditioning_image.exists())
 
-        pipe = self._place_on_device(self._load(needs_image), req.cpu_offload)
+        pipe = self._load(needs_image, req.cpu_offload)
         generator = torch.Generator(device="cpu").manual_seed(req.seed)
 
         def on_step(pipeline, step, timestep, kwargs):

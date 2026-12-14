@@ -1,0 +1,13 @@
+.venv
+venv
+data
+**/__pycache__
+**/*.pyc
+.git
+.github
+tests
+examples
+deploy
+*.mp4
+*.webm
+.pytest_cache
