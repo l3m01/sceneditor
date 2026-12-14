@@ -101,10 +101,27 @@ If you use a provider proxy instead, stop the pod when you are done. Rendered
 files live in `/data` and disappear with the instance unless you mounted a
 volume.
 
+## A broken download
+
+A render that fails with `ValueError: Error parsing line ... spiece.model`, or
+with `invalid header` while loading safetensors, is a truncated weight download
+(a killed cell, a pod that ran out of disk). Delete the weights and refetch:
+
+```bash
+sceneditor --reset-models
+sceneditor --check      # shows how much is cached now
+```
+
+`--reset-models` removes only the `Lightricks/LTX-Video` folder from the Hugging
+Face cache; any other models you downloaded stay put. Delete the half-written
+`spiece.model` from `/models` too if you mounted that volume.
+
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
+| `Error parsing line ... spiece.model` | The weight download was cut short, so a cache file is half-written. Run `sceneditor --reset-models` (or just delete the folder it names), then render again. |
+| `invalid header` / `unexpected end of file` loading safetensors | Same cause, same fix. Check `df -h` first: a full disk truncates the download. |
 | `sceneditor --check` says no GPU | The driver is missing or the pod has no GPU attached. Recreate the pod with a GPU. |
 | CUDA out of memory | Lower resolution to 320×192, keep `cpu_offload` on, and use a card with more VRAM. |
 | Very slow first scene | Normal: the 14 GB download plus model load. Later scenes reuse both. |

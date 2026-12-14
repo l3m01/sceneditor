@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from .config import DATA_DIR, LTX_MODEL
+from .model_cache import cached_size_gb
 
 
 def _has(module: str) -> bool:
@@ -28,6 +29,7 @@ def collect() -> dict[str, object]:
         name: _has(name)
         for name in ("torch", "diffusers", "transformers", "accelerate", "safetensors")
     }
+    info["weights_gb"] = cached_size_gb()
 
     if _has("torch"):
         import torch
@@ -64,6 +66,12 @@ def report() -> int:
     print(f"  model       {info['model']}")
     print(f"  data dir    {info['data_dir']}")
     print(f"  free disk   {info['disk_free_gb']} GB")
+    weights = info["weights_gb"]
+    print(
+        f"  weights     {weights} GB downloaded"
+        if weights
+        else "  weights     none downloaded yet"
+    )
 
     missing = [name for name, present in packages.items() if not present]
     if missing:

@@ -21,7 +21,24 @@ def main(argv: list[str] | None = None) -> None:
         action="store_true",
         help="check Python packages, GPU and model access, then exit",
     )
+    parser.add_argument(
+        "--reset-models",
+        action="store_true",
+        help="delete the downloaded weights so the next render fetches them again",
+    )
     args = parser.parse_args(argv)
+
+    if args.reset_models:
+        from .model_cache import cached_size_gb, reset
+
+        size = cached_size_gb()
+        path, removed = reset()
+        if removed:
+            print(f"Removed {size} GB of downloaded weights from {path}")
+        else:
+            print(f"No downloaded weights to remove (looked in {path})")
+        if not args.check:
+            raise SystemExit(0)
 
     if args.check:
         from .diagnostics import report

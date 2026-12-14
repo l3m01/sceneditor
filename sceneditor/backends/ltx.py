@@ -9,7 +9,34 @@ import numpy as np
 
 from ..config import LTX_MODEL
 from ..jobs import JobCancelled
+from ..model_cache import model_dir
 from .base import GenerationRequest, VideoBackend
+
+
+# Errors that mean the weights on disk are truncated rather than missing.
+_DAMAGED_HINTS = (
+    "error parsing line",
+    "spiece.model",
+    "invalid header",
+    "header too large",
+    "unexpected end of file",
+    "unexpected eof",
+    "truncated",
+)
+
+
+def _cache_is_damaged(error: Exception) -> bool:
+    text = str(error).lower()
+    return any(hint in text for hint in _DAMAGED_HINTS)
+
+
+def _damaged_message(error: Exception) -> str:
+    return (
+        f"The downloaded {LTX_MODEL} weights are damaged ({error}). "
+        "An interrupted download or a full disk leaves half-written files in "
+        f"{model_dir()}. Run `sceneditor --reset-models`, start the editor again "
+        "and render: the weights are fetched fresh (about 14 GB)."
+    )
 
 
 def _nearest_frame_count(seconds: float, fps: int, minimum: int = 9, maximum: int = 257) -> int:
@@ -79,9 +106,15 @@ class LTXBackend(VideoBackend):
             dtype = torch.float16
         else:
             dtype = torch.float32
-        pipe = pipeline_cls.from_pretrained(LTX_MODEL, torch_dtype=dtype)
+        try:
+            pipe = pipeline_cls.from_pretrained(LTX_MODEL, torch_dtype=dtype)
+        except (ValueError, OSError) as error:
+            # A half-written cache file surfaces as a parse error deep in the
+            # tokenizer or the safetensors loader; make the fix obvious.
+            if not _cache_is_damaged(error):
+                raise
+            raise RuntimeError(_damaged_message(error)) from error
         pipe.set_progress_bar_config(disable=True)
-
         if torch.cuda.is_available():
             if cpu_offload:
                 vram = torch.cuda.get_device_properties(0).total_memory / 1024**3
