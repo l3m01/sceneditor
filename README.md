@@ -312,7 +312,8 @@ read [CONTRIBUTING.md](CONTRIBUTING.md) first — it explains the lightweight CL
 ## License
 
 `sceneditor` is free software under the **GNU AGPL-3.0-or-later** — see
-[LICENSE](LICENSE). In short: use it, self-host it, modify it, sell it, but if
+[LICENSE](LICENSE) for the unmodified license text and [NOTICE](NOTICE) for the
+copyright notice. In short: use it, self-host it, modify it, sell it, but if
 you distribute or host a modified version, publish its source under the same
 license.
 

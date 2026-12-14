@@ -66,6 +66,7 @@ include = [
   "/examples",
   "/README.md",
   "/LICENSE",
+  "/NOTICE",
   "/CONTRIBUTING.md",
   "/COMMERCIAL.md",
   "/pyproject.toml",
