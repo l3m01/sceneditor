@@ -38,8 +38,8 @@ billing, no telemetry.
 - **Free and private.** Free open models run on your machine. Nothing is
   uploaded, nothing is metered.
 - **Simple but powerful.** One scene at a time, a clock in the chat box for
-  3–10 second scenes, one render button. The complexity lives in the renderer,
-  not the UI.
+  3–10 second scenes, one Generate button per scene. The complexity lives in
+  the renderer, not the UI.
 - **Hackable.** One abstract backend class; adding a new local video model is a
   single file.
 
@@ -53,6 +53,10 @@ billing, no telemetry.
   the first scene, image-to-video for every scene after it. No placeholder clips.
 - Pluggable: one abstract backend class, so another local model is a single file.
 - Automatic last-frame chaining so each scene starts where the previous ended.
+- Scene-by-scene generation: generate a scene, watch its clip, tweak the prompt
+  and regenerate just that scene. Earlier clips are kept and reused;
+  regenerating a scene invalidates the ones after it. Once every scene has a
+  clip, **Finish film** stitches them into the final cut.
 - One-click final cut, automatically stitched and re-encoded with `ffmpeg`.
 - Three- to ten-second scenes, chosen with the clock button in the chat box.
 - Autosaving project file, cancellable renders and live progress.
@@ -260,7 +264,9 @@ Rendered files are served from `/media/{job_id}/…`.
       distilled).
 - [ ] Optional 0.25–0.5s crossfade at scene seams in addition to last-frame
       conditioning.
-- [ ] Per-scene regenerate and "lock" so re-renders only touch changed scenes.
+- [x] Per-scene generate/regenerate with clip reuse (later scenes are
+      invalidated when an earlier one changes).
+- [ ] "Lock" a scene so re-renders skip it entirely.
 - [ ] Model manager in the UI (download, quantise, pick checkpoints).
 - [ ] Optional power-user panel (model, resolution, seeds) for people who want
       it, without complicating the default flow.

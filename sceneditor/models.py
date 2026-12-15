@@ -14,6 +14,11 @@ class Scene(BaseModel):
     prompt: str = ""
     duration: float = Field(default=5.0, ge=1.0, le=20.0)
     seed: int | None = None
+    # Media URLs (under /media/project/...) once this scene has been generated.
+    # Kept on the scene itself so clips survive reloads and are reused instead
+    # of being re-rendered when a later scene is generated.
+    clip: str | None = None
+    last_frame: str | None = None
 
 
 class RenderSettings(BaseModel):
@@ -41,3 +46,8 @@ class Project(BaseModel):
 class EnhanceRequest(BaseModel):
     prompt: str
     style: str = "cinematic"
+
+
+class GenerateSceneRequest(BaseModel):
+    project: Project
+    index: int

@@ -3,6 +3,7 @@ const state = {
   index: 0,
   job: null,
   jobId: null,
+  jobMode: null,
   pollTimer: null,
   saveTimer: null,
   busy: false,
@@ -83,11 +84,29 @@ function showProgress(visible) {
   $("#progress").hidden = !visible;
 }
 
+function allClipsReady() {
+  const scenes = state.project ? state.project.scenes : [];
+  return scenes.length > 0 && scenes.every((scene) => scene.clip);
+}
+
 function updateRenderButton() {
   const button = $("#render");
   button.disabled =
     state.busy || state.noBackend || !state.project.scenes.length;
-  button.textContent = state.busy ? "Rendering…" : "Render film";
+  button.textContent = state.busy
+    ? "Rendering…"
+    : allClipsReady()
+      ? "Finish film"
+      : "Render film";
+}
+
+function updateGenerateButton() {
+  const button = $("#generate");
+  if (!button) return;
+  const scene = state.project ? state.project.scenes[state.index] : null;
+  button.disabled = state.busy || state.noBackend || !scene;
+  button.textContent =
+    scene && scene.clip ? "Regenerate scene" : "Generate this scene";
 }
 
 function setBusy(busy) {
@@ -95,6 +114,7 @@ function setBusy(busy) {
   $("#cancel").hidden = !busy;
   $("#render").disabled = busy;
   updateRenderButton();
+  updateGenerateButton();
 }
 
 function renderScene() {
@@ -119,6 +139,7 @@ function renderScene() {
   renderSeconds(empty ? null : scene.duration);
   if (empty) setSecondsMenu(false);
   renderClip();
+  updateGenerateButton();
   fit(prompt);
   updateRenderButton();
 }
@@ -177,8 +198,9 @@ function renderClip() {
     state.job && state.job.scenes
       ? state.job.scenes.find((scene) => scene.index === state.index)
       : null;
+  const current = state.project ? state.project.scenes[state.index] : null;
   const video = $("#clip");
-  const clip = result && result.clip;
+  const clip = (result && result.clip) || (current && current.clip) || null;
 
   if (clip) {
     if (video.dataset.src !== clip) {
@@ -214,6 +236,8 @@ function addScene() {
     prompt,
     duration: state.lastDuration,
     seed: null,
+    clip: null,
+    last_frame: null,
   });
   state.index = state.project.scenes.length - 1;
   draft.value = "";
@@ -231,6 +255,12 @@ function deleteScene() {
   if (scene.prompt.trim() && !window.confirm("Delete this scene?")) return;
 
   state.project.scenes.splice(state.index, 1);
+  // Clips are stored by scene position, so deleting shifts meanings:
+  // everything from here on must be generated again.
+  for (let i = state.index; i < state.project.scenes.length; i++) {
+    state.project.scenes[i].clip = null;
+    state.project.scenes[i].last_frame = null;
+  }
   state.index = Math.min(state.index, state.project.scenes.length - 1);
   if (state.index < 0) state.index = 0;
   invalidateResults();
@@ -243,6 +273,48 @@ function move(delta) {
   if (target < 0 || target >= state.project.scenes.length) return;
   state.index = target;
   renderScene();
+}
+
+async function generateScene() {
+  if (state.busy) return;
+  const scene = state.project.scenes[state.index];
+  if (!scene) return;
+  if (!scene.prompt.trim()) {
+    setStatus("This scene needs a prompt.", "error");
+    $("#prompt").focus();
+    return;
+  }
+  if (state.index > 0 && !state.project.scenes[state.index - 1].clip) {
+    setStatus(`Generate scene ${state.index} first.`, "error");
+    state.index -= 1;
+    renderScene();
+    return;
+  }
+
+  await saveNow();
+  closeFilm();
+  state.job = null;
+  state.jobId = null;
+  state.jobMode = "scene";
+  renderClip();
+  showProgress(true);
+  setProgress(0);
+  setBusy(true);
+  setStatus("Starting…");
+
+  try {
+    const response = await api("/api/generate-scene", {
+      method: "POST",
+      body: JSON.stringify({ project: state.project, index: state.index }),
+    });
+    state.jobId = response.job_id;
+    state.job = response.job;
+    pollJob();
+  } catch (error) {
+    setBusy(false);
+    showProgress(false);
+    setStatus(error.message, "error");
+  }
 }
 
 async function renderFilm() {
@@ -263,18 +335,28 @@ async function renderFilm() {
     return;
   }
 
+  const missing = scenes.findIndex((scene) => !scene.clip);
+  if (missing !== -1) {
+    state.index = missing;
+    renderScene();
+    setStatus(`Generate scene ${missing + 1} first.`, "error");
+    $("#generate").focus();
+    return;
+  }
+
   await saveNow();
   closeFilm();
   state.job = null;
   state.jobId = null;
+  state.jobMode = "stitch";
   renderClip();
   showProgress(true);
-  setProgress(0);
+  setProgress(0.97);
   setBusy(true);
-  setStatus("Starting…");
+  setStatus("Stitching…");
 
   try {
-    const response = await api("/api/generate", {
+    const response = await api("/api/stitch", {
       method: "POST",
       body: JSON.stringify(state.project),
     });
@@ -308,10 +390,36 @@ function renderJob(job) {
   setProgress(job.progress || 0);
 
   if (job.status === "done") {
-    setStatus("Ready", "ready");
     setBusy(false);
     showProgress(false);
-    openFilm(job);
+    if (state.jobMode === "scene") {
+      const entry = job.scenes && job.scenes[0];
+      if (entry && entry.clip) {
+        const scene = state.project.scenes[entry.index];
+        if (scene) {
+          scene.clip = entry.clip;
+          scene.last_frame = entry.last_frame;
+          for (let i = entry.index + 1; i < state.project.scenes.length; i++) {
+            state.project.scenes[i].clip = null;
+            state.project.scenes[i].last_frame = null;
+          }
+          saveSoon();
+        }
+      }
+      renderClip();
+      updateGenerateButton();
+      updateRenderButton();
+      if (job.video) {
+        setStatus("Ready", "ready");
+        openFilm(job);
+      } else {
+        const doneIndex = entry ? entry.index : state.index;
+        setStatus(`Scene ${doneIndex + 1} ready`, "ready");
+      }
+    } else {
+      setStatus("Ready", "ready");
+      openFilm(job);
+    }
   } else if (job.status === "error") {
     setStatus(job.error || "Render failed.", "error");
     setBusy(false);
@@ -412,6 +520,7 @@ function bind() {
   $("#prev").addEventListener("click", () => move(-1));
   $("#next").addEventListener("click", () => move(1));
   $("#render").addEventListener("click", renderFilm);
+  $("#generate").addEventListener("click", generateScene);
   $("#cancel").addEventListener("click", cancelRender);
   $("#close-film").addEventListener("click", closeFilm);
 

@@ -32,14 +32,21 @@
 
       <section class="card" id="card">
         <div class="card-body">
-          <textarea
-            id="prompt"
-            class="scene-text"
-            rows="3"
-            spellcheck="true"
-            placeholder="Describe this scene…"
-            aria-label="Scene prompt"
-          ></textarea>
+          <div class="scene-main">
+            <textarea
+              id="prompt"
+              class="scene-text"
+              rows="3"
+              spellcheck="true"
+              placeholder="Describe this scene…"
+              aria-label="Scene prompt"
+            ></textarea>
+            <div class="scene-actions">
+              <button id="generate" class="generate" type="button">
+                Generate this scene
+              </button>
+            </div>
+          </div>
 
           <div class="clip-wrap" id="clip-wrap" hidden>
             <div class="clip-head">

@@ -68,3 +68,56 @@ def test_empty_project_is_rejected() -> None:
     project["scenes"] = []
     response = client.post("/api/generate", json=project)
     assert response.status_code == 400
+
+
+def _wait_for(job_id: str) -> dict:
+    deadline = time.time() + 30
+    job = None
+    while time.time() < deadline:
+        job = client.get(f"/api/jobs/{job_id}").json()
+        if job["status"] in {"done", "error", "cancelled"}:
+            break
+        time.sleep(0.1)
+    assert job is not None
+    return job
+
+
+def test_generate_scene_by_scene_and_stitch() -> None:
+    project = client.get("/api/project").json()
+    project["settings"].update(
+        {"backend": "fake", "width": 160, "height": 96, "fps": 8}
+    )
+    scenes = []
+    for scene in project["scenes"][:2]:
+        scene = dict(scene, clip=None, last_frame=None)
+        scene["duration"] = 1.0
+        scenes.append(scene)
+    project["scenes"] = scenes
+
+    # Nothing generated yet: stitching and scene 2 both refuse.
+    assert client.post("/api/stitch", json=project).status_code == 400
+    early = client.post("/api/generate-scene", json={"project": project, "index": 1})
+    assert early.status_code == 400
+    assert "Generate scene 1 first" in early.json()["detail"]
+
+    for index in (0, 1):
+        response = client.post(
+            "/api/generate-scene", json={"project": project, "index": index}
+        )
+        assert response.status_code == 200, response.text
+        job = _wait_for(response.json()["job_id"])
+        assert job["status"] == "done", job
+        entry = job["scenes"][0]
+        assert entry["index"] == index
+        assert entry["clip"] == f"/media/project/clips/scene_0{index + 1}.mp4"
+        if index == 0:
+            assert job["video"] is None
+        project["scenes"][index]["clip"] = entry["clip"]
+        project["scenes"][index]["last_frame"] = entry["last_frame"]
+
+    response = client.post("/api/stitch", json=project)
+    assert response.status_code == 200, response.text
+    job = _wait_for(response.json()["job_id"])
+    assert job["status"] == "done", job
+    assert job["video"] == "/media/project/final.mp4"
+    assert client.get(job["video"]).status_code == 200

@@ -320,6 +320,41 @@ a:focus-visible {
   opacity: 0.45;
 }
 
+.scene-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.scene-actions {
+  padding: 0 24px 14px;
+}
+
+.generate {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: transparent;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.generate:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.generate:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .clip-wrap {
   flex: none;
   width: 280px;
