@@ -79,8 +79,9 @@ with 30 GPU-hours per week on T4/P100. Open
 **Accelerator → GPU T4 x2** (or P100) and turn **Internet ON**, and run all
 cells. The launch cell starts the editor and prints a temporary
 `*.trycloudflare.com` URL; weights are cached in
-`/kaggle/working/.hf_cache`. A Kaggle account with phone verification is
-required.
+`/tmp/.hf_cache` (the `/kaggle/working` quota is only ~20 GB, too small for
+the weights plus download reconstruction). A Kaggle account with phone
+verification is required.
 
 Free T4 timings are roughly 3–8 minutes per 5-second scene at 480×320. A paid
 RTX 4090 pod is closer to 30–90 seconds per scene.
