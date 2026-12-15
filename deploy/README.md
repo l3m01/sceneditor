@@ -71,8 +71,16 @@ account; nobody else can reach it, and no tunnel is involved.
 Cloudflare quick tunnels are only a fallback: on shared Colab IPs they are
 rate limited and usually answer `429 [10000] Tunnelstore request failed`.
 
-Kaggle works the same way with a T4/P100 accelerator; paste the notebook cells
-into a Kaggle notebook.
+Kaggle is the recommended free option: sessions run up to 12 hours
+server-side (you do not need to keep the browser tab focused, unlike Colab),
+with 30 GPU-hours per week on T4/P100. Open
+`deploy/sceneditor_kaggle.ipynb` via **Code → New Notebook → Import** in
+[Kaggle](https://www.kaggle.com/code), then in notebook Settings choose
+**Accelerator → GPU T4 x2** (or P100) and turn **Internet ON**, and run all
+cells. The launch cell starts the editor and prints a temporary
+`*.trycloudflare.com` URL; weights are cached in
+`/kaggle/working/.hf_cache`. A Kaggle account with phone verification is
+required.
 
 Free T4 timings are roughly 3–8 minutes per 5-second scene at 480×320. A paid
 RTX 4090 pod is closer to 30–90 seconds per scene.
