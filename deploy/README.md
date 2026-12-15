@@ -149,6 +149,7 @@ Face cache; any other models you downloaded stay put.
 | `No URL yet` / the tunnel never prints an address | Read `/tmp/tunnel.log`. QUIC is often blocked on Colab networks, so the notebook starts cloudflared with `--protocol http2`. A `429` there means Cloudflare is throttling quick tunnels on that shared IP: wait a minute and run the cell again. |
 | `FileNotFoundError ... 'sceneditor'` / `command not found` | The console script is not on `PATH` (a runtime restart, or an install that did not finish). Run `python -m sceneditor --check` from the repo, or `pip install -e .` again. |
 | `sceneditor --check` says no GPU | The driver is missing or the pod has no GPU attached. Recreate the pod with a GPU. |
+| Render dies / the editor server disappears during the first load (Colab T4) | System RAM (~12.7 GB) is smaller than the staged fp16 weights (~17 GB), so the kernel OOM-kills the server mid-load (browser shows a 502 / dead session; GPU RAM stays at 0). Add a swapfile first — the Colab notebook has a swap cell — or use a machine with 32 GB+ RAM. |
 | CUDA out of memory | Lower resolution to 320×192, keep `cpu_offload` on, and use a card with more VRAM. |
 | Very slow first scene | Normal: the 14 GB download plus model load. Later scenes reuse both. |
 | `enable_sequential_cpu_offload` slow | Expected on 8 GB cards. Use a 12 GB+ GPU for normal speed. |
