@@ -155,6 +155,16 @@ a:focus-visible {
   color: var(--accent);
 }
 
+sakuga-button {
+  --sk-pri: var(--accent);
+  --sk-acc: #ff6b9d;
+  display: inline-block;
+}
+
+sakuga-button[hidden] {
+  display: none;
+}
+
 .primary {
   border: 1px solid var(--accent);
   border-radius: 999px;

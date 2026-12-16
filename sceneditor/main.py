@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import platform
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__
@@ -19,6 +20,21 @@ ensure_dirs()
 
 app = FastAPI(title="Scene Editor", version=__version__)
 jobs = JobManager()
+
+# Optional shared-secret gate for public deployments (e.g. Modal, where the
+# URL alone would otherwise let anyone spend your GPU credits). Unset by
+# default: local runs stay open. Clients send X-Scene-Token or the
+# scene-token cookie (the web UI stores it from the ?k= URL parameter).
+_TOKEN = os.environ.get("SCENEDITOR_TOKEN", "")
+
+
+@app.middleware("http")
+async def _token_gate(request: Request, call_next):
+    if _TOKEN and request.url.path.startswith("/api/") and request.url.path != "/api/health":
+        provided = request.headers.get("x-scene-token") or request.cookies.get("scene-token")
+        if provided != _TOKEN:
+            return JSONResponse({"detail": "Invalid token"}, status_code=401)
+    return await call_next(request)
 
 if WEB_DIR.is_dir():
     app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")

@@ -14,9 +14,20 @@ const state = {
 const DURATIONS = [3, 4, 5, 6, 7, 8, 9, 10];
 const $ = (selector) => document.querySelector(selector);
 
+function sceneToken() {
+  try {
+    return localStorage.getItem("sceneToken") || "";
+  } catch (_) {
+    return "";
+  }
+}
+
 async function api(path, options = {}) {
+  const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+  const token = sceneToken();
+  if (token) headers["X-Scene-Token"] = token;
   const response = await fetch(path, {
-    headers: { "Content-Type": "application/json" },
+    headers,
     ...options,
   });
   if (!response.ok) {
@@ -89,10 +100,18 @@ function allClipsReady() {
   return scenes.length > 0 && scenes.every((scene) => scene.clip);
 }
 
+function setDisabled(element, value) {
+  if (!element) return;
+  element.disabled = value;
+  element.toggleAttribute("disabled", value);
+}
+
 function updateRenderButton() {
   const button = $("#render");
-  button.disabled =
-    state.busy || state.noBackend || !state.project.scenes.length;
+  setDisabled(
+    button,
+    state.busy || state.noBackend || !state.project.scenes.length
+  );
   button.textContent = state.busy
     ? "Rendering…"
     : allClipsReady()
@@ -112,7 +131,7 @@ function updateGenerateButton() {
 function setBusy(busy) {
   state.busy = busy;
   $("#cancel").hidden = !busy;
-  $("#render").disabled = busy;
+  setDisabled($("#render"), busy);
   updateRenderButton();
   updateGenerateButton();
 }
@@ -392,6 +411,12 @@ function renderJob(job) {
   if (job.status === "done") {
     setBusy(false);
     showProgress(false);
+    if (job.video) {
+      const renderButton = $("#render");
+      if (renderButton && typeof renderButton.done === "function") {
+        renderButton.done();
+      }
+    }
     if (state.jobMode === "scene") {
       const entry = job.scenes && job.scenes[0];
       if (entry && entry.clip) {
