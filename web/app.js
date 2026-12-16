@@ -109,6 +109,7 @@ function themeSakugaButtons() {
   if (fx && fx.tune && typeof fx.applyTune === "function") {
     fx.tune.theme = "Manga Ink";
     fx.tune.accent = "#c8452a";
+    fx.tune.sfxSize = 0; // no sound-effect word (e.g. ドン) on press
     fx.applyTune();
   }
   const root = document.documentElement.style;
