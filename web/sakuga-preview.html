@@ -65,9 +65,19 @@
     <script>
       (function () {
         var btn = document.getElementById("buy");
+        // Manga Ink theme (greys, no blue) via the live-tune API, then
+        // clear the offset shadow entirely.
+        if (window.SakugaFX && window.SakugaFX.tune) {
+          window.SakugaFX.tune.theme = "Manga Ink";
+          window.SakugaFX.tune.accent = "#d94f30";
+          window.SakugaFX.applyTune();
+        }
+        document.documentElement.style.setProperty("--sk-soft", "transparent");
+        btn.style.setProperty("--sk-soft", "transparent");
+        btn.style.setProperty("--sk-pri", "#d94f30");
         var layer = document.getElementById("fx");
         var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        var COLORS = ["#d94f30", "#ffb703", "#2a9d8f", "#ff6b9d", "#4a6fa5", "#ffd166"];
+        var COLORS = ["#d94f30", "#ffb703", "#2a9d8f", "#ff6b9d", "#7a5c2e", "#ffd166"];
         var ICONS = [
           '<svg viewBox="0 0 24 24"><path fill="COLOR" d="M6 8h12l-1.1 12H7.1L6 8z"/><path fill="none" stroke="#14120d" stroke-width="1.7" d="M9 10.5V6a3 3 0 0 1 6 0v4.5"/></svg>',
           '<svg viewBox="0 0 24 24"><path fill="COLOR" d="M2.5 4.5h3l2.3 10.4a2 2 0 0 0 2 1.6h7.4a2 2 0 0 0 2-1.6l1.8-7.4H5.9"/><circle cx="10" cy="20" r="1.9" fill="#14120d"/><circle cx="17.5" cy="20" r="1.9" fill="#14120d"/></svg>',

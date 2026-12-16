@@ -100,6 +100,28 @@ function allClipsReady() {
   return scenes.length > 0 && scenes.every((scene) => scene.clip);
 }
 
+function themeSakugaButtons() {
+  // Sakuga's default "Classic Paper" theme is periwinkle blue (shadow,
+  // shaded puffs). Its live-tune API is exposed as window.SakugaFX.tune:
+  // switch to the grey "Manga Ink" palette with our accent, then clear
+  // the offset shadow entirely via the root --sk-soft variable.
+  const fx = window.SakugaFX;
+  if (fx && fx.tune && typeof fx.applyTune === "function") {
+    fx.tune.theme = "Manga Ink";
+    fx.tune.accent = "#c8452a";
+    fx.applyTune();
+  }
+  const root = document.documentElement.style;
+  root.setProperty("--sk-soft", "transparent");
+  root.setProperty("--sk-pri", "#c8452a");
+  root.setProperty("--sk-dim", "#857e70");
+  root.setProperty("--sk-track", "#e0d9cb");
+  document.querySelectorAll("sakuga-button").forEach((el) => {
+    el.style.setProperty("--sk-soft", "transparent");
+    el.style.setProperty("--sk-pri", "#c8452a");
+  });
+}
+
 function setDisabled(element, value) {
   if (!element) return;
   element.disabled = value;
@@ -610,6 +632,7 @@ async function init() {
     }
 
     bind();
+    themeSakugaButtons();
     renderScene();
     fit($("#draft"));
     $("#draft").focus();
